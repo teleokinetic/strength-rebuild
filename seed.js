@@ -46,9 +46,10 @@
 // after the press — same name and id as before, so its old history prefills.
 //
 // v3.8 (his 11/28 call): Bulgarians + incline reverse crunch become a pair.
+// v3.9 (11/28): the crunch is 2 sets, matching the Bulgarians — he always does 2.
 
 const SEED_PROGRAM = {
-  specVersion: '3.8',
+  specVersion: '3.9',
   days: [
     {
       id: 'dayC',
@@ -188,7 +189,7 @@ const SEED_PROGRAM = {
           cue: 'Check the right knee on the pad',
         },
         {
-          id: 'b11', name: 'Incline reverse crunch', target: '2–3×8–12',
+          id: 'b11', name: 'Incline reverse crunch', target: '2×8–12',
           track: true, bw: true, reps: true, rest: 'normal', pair: 'b', short: 'core',
           menu: [
             'Incline bench — roll the pelvis up toward the ribs',

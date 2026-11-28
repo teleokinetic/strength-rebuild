@@ -10,7 +10,7 @@
 
 const STORE_KEY = 'sr-state-v2';
 const V1_KEY = 'sr-state-v1';        // read-only: migration source, never written
-const APP_VERSION = '3.8.0';
+const APP_VERSION = '3.8.1';
 
 let state = null;
 
@@ -131,7 +131,7 @@ function patchProgram() {
   const p = state.program;
   if (!p) return;
   const v = parseFloat(p.specVersion) || 0;
-  if (v >= 3.8) return;
+  if (v >= 3.9) return;
 
   // 0.4: Bulgarian split squat becomes Stork squat; both days open
   // with a no-weight Prep slot (wrist prep + passive/active hangs).
@@ -600,7 +600,15 @@ function patchProgram() {
     }
   }
 
-  p.specVersion = '3.8';
+  // 3.9: incline reverse crunch is 2 sets (he always does 2) — the old
+  // "2–3×" range also left its ring without a set count.
+  if (v < 3.9) {
+    for (const d of p.days) for (const s of d.slots) {
+      if (slug(s.name) === 'incline-reverse-crunch' && s.target === '2–3×8–12') s.target = '2×8–12';
+    }
+  }
+
+  p.specVersion = '3.9';
   save();
 }
 
