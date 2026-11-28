@@ -41,9 +41,12 @@
 // v3.6 (his 11/25 call): Day A's single-leg curl goes solo — pairing it
 // never works in their gym — and the day ends on a triplet: calves, hang,
 // then the ab wheel last.
+//
+// v3.7 (his 11/28 ask): the Bulgarian split squat comes back on Day B,
+// after the press — same name and id as before, so its old history prefills.
 
 const SEED_PROGRAM = {
-  specVersion: '3.6',
+  specVersion: '3.7',
   days: [
     {
       id: 'dayC',
@@ -176,6 +179,11 @@ const SEED_PROGRAM = {
           id: 'b15', name: 'See-saw KB press', target: '3×6–8 /side · RIR 2',
           track: true, unit: 'kg', step: 4, reps: true, rest: 'heavy', short: 'the press',
           cue: 'One bell lowers as the other presses · pull the lowering bell down',
+        },
+        {
+          id: 'b10', name: 'Bulgarian split squat (RFE)', target: '2×8–10 /leg · RIR 3–4',
+          track: true, reps: true, rest: 'normal', step: 2.5,
+          cue: 'Check the right knee on the pad',
         },
         {
           id: 'b11', name: 'Incline reverse crunch', target: '2–3×8–12',

@@ -10,7 +10,7 @@
 
 const STORE_KEY = 'sr-state-v2';
 const V1_KEY = 'sr-state-v1';        // read-only: migration source, never written
-const APP_VERSION = '3.7.0';
+const APP_VERSION = '3.7.1';
 
 let state = null;
 
@@ -131,7 +131,7 @@ function patchProgram() {
   const p = state.program;
   if (!p) return;
   const v = parseFloat(p.specVersion) || 0;
-  if (v >= 3.6) return;
+  if (v >= 3.7) return;
 
   // 0.4: Bulgarian split squat becomes Stork squat; both days open
   // with a no-weight Prep slot (wrist prep + passive/active hangs).
@@ -566,7 +566,24 @@ function patchProgram() {
     }
   }
 
-  p.specVersion = '3.6';
+  // 3.7: the Bulgarian split squat comes back on Day B (his 11/28 ask),
+  // right after the press. Same name as before, so its history prefills.
+  if (v < 3.7) {
+    const dayB = p.days.find((d) => d.id === 'dayB');
+    const seedB = SEED_PROGRAM.days.find((d) => d.id === 'dayB');
+    const bsq = seedB && seedB.slots.find((s) => s.id === 'b10');
+    if (dayB && bsq && !dayB.slots.some((s) => slug(s.name) === 'bulgarian-split-squat-rfe')) {
+      const i = dayB.slots.findIndex((s) => s.id === 'b15' || slug(s.name) === 'see-saw-kb-press');
+      const slot = JSON.parse(JSON.stringify(bsq));
+      if (i !== -1) dayB.slots.splice(i + 1, 0, slot);
+      else {
+        const core = dayB.slots.findIndex((s) => s.id === 'b11');
+        dayB.slots.splice(core !== -1 ? core : dayB.slots.length, 0, slot);
+      }
+    }
+  }
+
+  p.specVersion = '3.7';
   save();
 }
 
