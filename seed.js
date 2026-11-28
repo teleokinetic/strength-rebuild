@@ -44,9 +44,11 @@
 //
 // v3.7 (his 11/28 ask): the Bulgarian split squat comes back on Day B,
 // after the press — same name and id as before, so its old history prefills.
+//
+// v3.8 (his 11/28 call): Bulgarians + incline reverse crunch become a pair.
 
 const SEED_PROGRAM = {
-  specVersion: '3.7',
+  specVersion: '3.8',
   days: [
     {
       id: 'dayC',
@@ -182,12 +184,12 @@ const SEED_PROGRAM = {
         },
         {
           id: 'b10', name: 'Bulgarian split squat (RFE)', target: '2×8–10 /leg · RIR 3–4',
-          track: true, reps: true, rest: 'normal', step: 2.5,
+          track: true, reps: true, rest: 'normal', step: 2.5, pair: 'b', short: 'Bulgarians',
           cue: 'Check the right knee on the pad',
         },
         {
           id: 'b11', name: 'Incline reverse crunch', target: '2–3×8–12',
-          track: true, bw: true, reps: true, rest: 'normal', short: 'core',
+          track: true, bw: true, reps: true, rest: 'normal', pair: 'b', short: 'core',
           menu: [
             'Incline bench — roll the pelvis up toward the ribs',
             'Hanging knee-to-chest — slow down, zero swing',

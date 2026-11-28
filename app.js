@@ -10,7 +10,7 @@
 
 const STORE_KEY = 'sr-state-v2';
 const V1_KEY = 'sr-state-v1';        // read-only: migration source, never written
-const APP_VERSION = '3.7.1';
+const APP_VERSION = '3.8.0';
 
 let state = null;
 
@@ -131,7 +131,7 @@ function patchProgram() {
   const p = state.program;
   if (!p) return;
   const v = parseFloat(p.specVersion) || 0;
-  if (v >= 3.7) return;
+  if (v >= 3.8) return;
 
   // 0.4: Bulgarian split squat becomes Stork squat; both days open
   // with a no-weight Prep slot (wrist prep + passive/active hangs).
@@ -583,7 +583,24 @@ function patchProgram() {
     }
   }
 
-  p.specVersion = '3.7';
+  // 3.8: Bulgarians + incline reverse crunch become a pair on Day B
+  // (his 11/28 call), on the normal rest, crunch right after the Bulgarians.
+  if (v < 3.8) {
+    const dayB = p.days.find((d) => d.id === 'dayB');
+    if (dayB) {
+      const is = (s, id, name) => s.id === id || slug(s.name) === name;
+      const bsq = dayB.slots.find((s) => is(s, 'b10', 'bulgarian-split-squat-rfe'));
+      const rc = dayB.slots.find((s) => is(s, 'b11', 'incline-reverse-crunch'));
+      if (bsq && rc) {
+        bsq.pair = 'b'; bsq.short = 'Bulgarians'; delete bsq.pairRest;
+        rc.pair = 'b'; rc.short = rc.short || 'core'; delete rc.pairRest;
+        dayB.slots.splice(dayB.slots.indexOf(rc), 1);
+        dayB.slots.splice(dayB.slots.indexOf(bsq) + 1, 0, rc);
+      }
+    }
+  }
+
+  p.specVersion = '3.8';
   save();
 }
 
