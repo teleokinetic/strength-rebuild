@@ -662,6 +662,11 @@ body::before {
 }
 /* Everything under the row sits in the name's column, not the ring's. */
 .slot > :not(.slot-row) { margin-left: 40px; }
+.slot-reps {
+  font-family: var(--num); font-weight: 500; font-size: 15px; line-height: 1.25;
+  color: var(--accent-ink); font-variant-numeric: tabular-nums; letter-spacing: 0.01em;
+}
+.slot-reps:empty { display: none; }
 .slot-cue { color: var(--dim); font-size: 14.5px; line-height: 1.38; margin-top: -6px; padding-bottom: 12px; }
 .pair-note { font-size: 13px; font-weight: 600; color: var(--accent-ink); margin-top: -6px; padding-bottom: 12px; }
 
@@ -758,8 +763,8 @@ body::before {
 /* Done rows settle once the check has written itself: the words dim
    together, slowly. Undoing snaps straight back. Cues stay (dimmed) so
    nothing below jumps; an open drawer folds away. */
-.slot-name, .slot-sub, .slot .chip, .slot-cue { transition: opacity 0.25s ease; }
-.slot.done .slot-name, .slot.done .slot-sub, .slot.done .chip, .slot.done .slot-cue {
+.slot-name, .slot-sub, .slot-reps, .slot .chip, .slot-cue { transition: opacity 0.25s ease; }
+.slot.done .slot-name, .slot.done .slot-sub, .slot.done .slot-reps, .slot.done .chip, .slot.done .slot-cue {
   opacity: 0.5; transition: opacity 1.1s cubic-bezier(0.4, 0, 0.2, 1) 0.82s;
 }
 .slot.done .slot-drawer, .slot.done .pair-note { display: none; }

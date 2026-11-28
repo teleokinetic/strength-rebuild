@@ -10,7 +10,7 @@
 
 const STORE_KEY = 'sr-state-v2';
 const V1_KEY = 'sr-state-v1';        // read-only: migration source, never written
-const APP_VERSION = '3.8.1';
+const APP_VERSION = '3.8.2';
 
 let state = null;
 
@@ -131,7 +131,7 @@ function patchProgram() {
   const p = state.program;
   if (!p) return;
   const v = parseFloat(p.specVersion) || 0;
-  if (v >= 3.9) return;
+  if (v >= 3.91) return;
 
   // 0.4: Bulgarian split squat becomes Stork squat; both days open
   // with a no-weight Prep slot (wrist prep + passive/active hangs).
@@ -608,7 +608,28 @@ function patchProgram() {
     }
   }
 
-  p.specVersion = '3.9';
+  // 3.91: cue lines tidied (his 11/28 ask). Only a cue still reading
+  // exactly as shipped is swapped, so his in-app edits stand.
+  if (v < 3.91) {
+    const TIDY = new Map([
+      ["3 s down, comfortable depth — practice, not a grinder", "3 s down · comfortable depth · practice, not a grinder"],
+      ["2 up, 1 down · right first, 3–4 s lowering, hips high", "2 up, 1 down · right first · 3–4 s lowering, hips high"],
+      ["Top set ~2 RIR · reps first — top set hits 8, then +5 lb", "Top set ~2 RIR · when it hits 8, add 5 lb and drop to 5"],
+      ["Bench on notch 1–2 (15–30°) · elbows ~30–45° from the torso", "Bench notch 1–2 · elbows 30–45° from the torso"],
+      ["Same bench, chest down · elbows ~45°, pause at full squeeze", "Same bench, chest down · elbows ~45° · pause at the squeeze"],
+      ["Right leg first · lb per leg", "Right leg first · weight is per leg"],
+      ["3–5 s in reserve — stop before fingers uncurl or shoulders shrug", "3–5 s in reserve · stop before fingers uncurl or shoulders shrug"],
+      ["Exploring rib and pelvis control — no forced progression", "Rib and pelvis control · no forced progression"],
+      ["8,8,8 crisp two Saturdays → +5", "8, 8, 8 clean two Saturdays in a row → add 5 lb"],
+      ["One bell lowers as the other presses · pull the lowering bell down", "Press one bell as the other lowers · pull the lowering bell down"],
+      ["Pause 2 s in the bottom stretch · skip if sprints cooked the calves", "Pause 2 s in the stretch · skip if sprints cooked the calves"],
+    ]);
+    for (const d of p.days) for (const s of d.slots) {
+      if (s.cue && TIDY.has(s.cue)) s.cue = TIDY.get(s.cue);
+    }
+  }
+
+  p.specVersion = '3.91';
   save();
 }
 
@@ -1236,12 +1257,14 @@ function effectiveReps(dayId, slot) {
   return lastRepsFor(slug(slot.name));
 }
 
-// "sets 9/8" under the name once a set is banked.
+// "Reps done: 9, 8" on its own line once a set is banked — the reps of each
+// set so far (it used to ride the target line as "sets 9/8", which read as
+// a set count and got cut off).
 function setRepsText(dayId, slot) {
   const a = state.active;
   const e = a && a.dayId === dayId ? a.entries[slot.id] : null;
   const b = bankedReps(e);
-  return b.length ? ` · sets ${b.join('/')}` : '';
+  return b.length ? `Reps done: ${b.join(', ')}` : '';
 }
 
 // Effective rung mirrors effective weight: today's tap wins, else the last
@@ -2315,7 +2338,7 @@ function slotCardHTML(day, slot, onMat) {
         ${ringHTML(slot, a)}
         <button class="slot-main" data-action="expand" data-slot="${slot.id}" aria-expanded="false">
           <span class="slot-name">${esc(slot.name)}<i class="note-dot" aria-label="has a note"></i></span>
-          <span class="slot-sub">${sub.filter(Boolean).join(' · ')}${slot.reps && setTarget(slot) ? `<span class="setreps" data-setreps="${slot.id}">${esc(setRepsText(day.id, slot))}</span>` : ''}</span>
+          <span class="slot-sub">${sub.filter(Boolean).join(' · ')}</span>${slot.reps && setTarget(slot) ? `<span class="slot-reps" data-setreps="${slot.id}">${esc(setRepsText(day.id, slot))}</span>` : ''}
         </button>
         ${val}
       </div>

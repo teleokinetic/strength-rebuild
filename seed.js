@@ -47,9 +47,10 @@
 //
 // v3.8 (his 11/28 call): Bulgarians + incline reverse crunch become a pair.
 // v3.9 (11/28): the crunch is 2 sets, matching the Bulgarians — he always does 2.
+// v3.91 (11/28): cue lines tidied — one short line each, · between points.
 
 const SEED_PROGRAM = {
-  specVersion: '3.9',
+  specVersion: '3.91',
   days: [
     {
       id: 'dayC',
@@ -65,7 +66,7 @@ const SEED_PROGRAM = {
         {
           id: 'c5', name: 'Parallel bar dips', target: '2×6–10 · RIR 3–4',
           track: true, bw: true, reps: true, rest: 'normal', pair: 'a', pairRest: 90, short: 'dips',
-          cue: '3 s down, comfortable depth — practice, not a grinder',
+          cue: '3 s down · comfortable depth · practice, not a grinder',
         },
         {
           id: 'c6', name: 'Cable rope face pull', target: '2×12–15 · RIR 3',
@@ -75,7 +76,7 @@ const SEED_PROGRAM = {
         {
           id: 'c7', name: 'Slider eccentric leg curl', target: '2×6–10 /side · RIR 3',
           track: true, bw: true, reps: true, rest: 'normal', pair: 'b', pairRest: 90, short: 'slider curls',
-          cue: '2 up, 1 down · right first, 3–4 s lowering, hips high',
+          cue: '2 up, 1 down · right first · 3–4 s lowering, hips high',
         },
         {
           id: 'c8', name: 'Bottoms-up KB carry', target: '2×30–40 m /side',
@@ -99,22 +100,22 @@ const SEED_PROGRAM = {
         {
           id: 'a2', name: 'Back squat', target: '4×5–8 · top + 3 back-off',
           track: true, reps: true, rest: 'heavy', backoff: 0.92,
-          cue: 'Top set ~2 RIR · reps first — top set hits 8, then +5 lb',
+          cue: 'Top set ~2 RIR · when it hits 8, add 5 lb and drop to 5',
         },
         {
           id: 'a13', name: 'Low-incline DB press', target: '3×5–8 · RIR 2',
           track: true, reps: true, rest: 'normal', pair: 'a', pairRest: 90, short: 'the press',
-          cue: 'Bench on notch 1–2 (15–30°) · elbows ~30–45° from the torso',
+          cue: 'Bench notch 1–2 · elbows 30–45° from the torso',
         },
         {
           id: 'a14', name: 'Chest-supported DB row', target: '3×8–12 · RIR 2',
           track: true, reps: true, rest: 'normal', pair: 'a', short: 'the row',
-          cue: 'Same bench, chest down · elbows ~45°, pause at full squeeze',
+          cue: 'Same bench, chest down · elbows ~45° · pause at the squeeze',
         },
         {
           id: 'a11', name: 'Single-leg curl', target: '2×8–12 /side · RIR 2–3',
           track: true, reps: true, rest: 'normal',
-          cue: 'Right leg first · lb per leg',
+          cue: 'Right leg first · weight is per leg',
         },
         {
           id: 'a15', name: 'Single-leg calf raise, hip lock + reach', target: '2×8–15 /side',
@@ -130,7 +131,7 @@ const SEED_PROGRAM = {
         {
           id: 'a16', name: 'High-tension bar hang', target: '2–3×10–15 s /side',
           track: false, rest: 'normal', pair: 'c', short: 'hang',
-          cue: '3–5 s in reserve — stop before fingers uncurl or shoulders shrug',
+          cue: '3–5 s in reserve · stop before fingers uncurl or shoulders shrug',
           menu: [
             'Single-arm, 3-finger assist',
             'Single-arm, 2-finger assist',
@@ -143,7 +144,7 @@ const SEED_PROGRAM = {
         {
           id: 'a12', name: 'Ab-wheel rollout', target: '2×5–8 · kneeling, wall-stopped',
           track: true, bw: true, reps: true, rest: 'normal', pair: 'c', pairRest: 60, short: 'rollouts',
-          cue: 'Exploring rib and pelvis control — no forced progression',
+          cue: 'Rib and pelvis control · no forced progression',
         },
       ],
     },
@@ -171,7 +172,7 @@ const SEED_PROGRAM = {
         {
           id: 'b4', name: 'Weighted pull-up', target: '3×5–8 · RIR 2',
           track: true, added: true, reps: true, rest: 'heavy', short: 'pull-ups',
-          cue: '8,8,8 crisp two Saturdays → +5',
+          cue: '8, 8, 8 clean two Saturdays in a row → add 5 lb',
           menu: [
             'Supinated (underhand)',
             'Neutral grip',
@@ -181,7 +182,7 @@ const SEED_PROGRAM = {
         {
           id: 'b15', name: 'See-saw KB press', target: '3×6–8 /side · RIR 2',
           track: true, unit: 'kg', step: 4, reps: true, rest: 'heavy', short: 'the press',
-          cue: 'One bell lowers as the other presses · pull the lowering bell down',
+          cue: 'Press one bell as the other lowers · pull the lowering bell down',
         },
         {
           id: 'b10', name: 'Bulgarian split squat (RFE)', target: '2×8–10 /leg · RIR 3–4',
@@ -201,7 +202,7 @@ const SEED_PROGRAM = {
         {
           id: 'b16', name: 'Seated calf raise', target: '2×10–15 · RIR 2–3',
           track: true, reps: true, optional: true, rest: 'normal', short: 'calves',
-          cue: 'Pause 2 s in the bottom stretch · skip if sprints cooked the calves',
+          cue: 'Pause 2 s in the stretch · skip if sprints cooked the calves',
         },
       ],
     },
