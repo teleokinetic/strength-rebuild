@@ -10,7 +10,7 @@
 
 const STORE_KEY = 'sr-state-v2';
 const V1_KEY = 'sr-state-v1';        // read-only: migration source, never written
-const APP_VERSION = '3.8.3';
+const APP_VERSION = '3.9.0';
 
 let state = null;
 
@@ -2344,13 +2344,13 @@ function slotCardHTML(day, slot, onMat) {
       </div>
       ${pairNote}
       ${slot.cue ? `<div class="slot-cue">${esc(slot.cue)}</div>` : ''}
-      <div class="slot-drawer hidden" data-drawer="${slot.id}">
+      <div class="slot-drawer hidden" data-drawer="${slot.id}"><div class="drawer-in">
         ${warmup}${rungs}${menu}${steppers}
         <div class="note-edit" data-noteedit="${slot.id}">
           <textarea rows="2" data-action="notetext" data-slot="${slot.id}"
             placeholder="Note for today">${esc(note)}</textarea>
         </div>
-      </div>
+      </div></div>
     </div>`;
 }
 

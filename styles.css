@@ -670,7 +670,26 @@ body::before {
 .slot-cue { color: var(--dim); font-size: 14.5px; line-height: 1.38; margin-top: -6px; padding-bottom: 12px; }
 .pair-note { font-size: 13px; font-weight: 600; color: var(--accent-ink); margin-top: -6px; padding-bottom: 12px; }
 
-.slot-drawer { padding: 2px 0 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; animation: reveal 0.22s var(--ease); }
+/* The editor opens and closes by height, so the rows below glide instead
+   of jumping: the session sheet's curve at two-thirds its length, nothing
+   past its mark. Its top and bottom room rides on the first and last child,
+   so a closed editor is truly 0 tall. Closed = .hidden (kept in the layout
+   here, unlike everywhere else) or a done row. */
+.slot-drawer {
+  display: grid; grid-template-rows: 1fr; grid-template-columns: minmax(0, 1fr);
+  transition: grid-template-rows 0.34s var(--sheet), opacity 0.2s var(--ease) 0.05s;
+}
+.drawer-in {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px;
+  min-height: 0; overflow: hidden;
+}
+.drawer-in > :first-child { margin-top: 2px; }
+.drawer-in > :last-child { margin-bottom: 16px; }
+.slot-drawer.hidden, .slot.done .slot-drawer {
+  display: grid !important; grid-template-rows: 0fr; opacity: 0;
+  visibility: hidden; pointer-events: none;
+  transition: grid-template-rows 0.28s var(--sheet), opacity 0.12s var(--ease), visibility 0s linear 0.28s;
+}
 .slot.open .slot-sub { color: var(--accent-ink); }
 
 /* The pair mat — consecutive pair members share one card, a tag on top
@@ -767,7 +786,7 @@ body::before {
 .slot.done .slot-name, .slot.done .slot-sub, .slot.done .slot-reps, .slot.done .chip, .slot.done .slot-cue {
   opacity: 0.5; transition: opacity 1.1s cubic-bezier(0.4, 0, 0.2, 1) 0.82s;
 }
-.slot.done .slot-drawer, .slot.done .pair-note { display: none; }
+.slot.done .pair-note { display: none; }
 
 .warmup {
   padding: 9px 11px; border-radius: var(--r-ctl);
@@ -815,7 +834,7 @@ body::before {
 }
 .slot.open .chip-reps { color: var(--ink); }
 
-/* Opening an editor eases it in rather than snapping. */
+/* Progression's cards ease in rather than snapping. */
 
 @keyframes reveal { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
@@ -1125,8 +1144,9 @@ body::before {
 
 /* ---------- the session sheet ----------
    Home → session: the session rises from the bottom while a still copy of
-   home (the ghost) recedes underneath. Session → home: the ghost of the
-   session drops away and home eases back up. iOS sheet curve. */
+   home (the ghost) recedes and dims underneath. Session → home: the ghost of
+   the session drops away at once and home eases back up. iOS sheet curve
+   both ways; a hairline and a soft shadow give the moving sheet its edge. */
 :root { --sheet: cubic-bezier(0.32, 0.72, 0, 1); }
 .ghost {
   position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden;
@@ -1138,7 +1158,8 @@ body::before {
 }
 .ghost .dock { position: static; }
 .ghost.recede { animation: recede 0.5s var(--sheet) both; transform-origin: 50% 30%; }
-.ghost.drop { z-index: 8; background: var(--bg); animation: drop 0.42s cubic-bezier(0.4, 0, 0.8, 0.4) both; border-radius: 18px 18px 0 0; }
+.ghost.drop { z-index: 8; background: var(--bg); animation: drop 0.44s var(--sheet) both; border-radius: 18px 18px 0 0; }
+#app.sheet-in, .ghost.drop { box-shadow: 0 -0.5px 0 var(--sep), 0 -16px 40px rgba(0, 0, 0, 0.24); }
 #app.sheet-in {
   position: relative; z-index: 2; background: var(--bg); min-height: 100dvh;
   border-radius: 18px 18px 0 0;
@@ -1146,9 +1167,9 @@ body::before {
 }
 #app.emerge { animation: emerge 0.5s var(--sheet) both; transform-origin: 50% 30%; }
 @keyframes sheetin { from { transform: translateY(100%); } to { transform: none; } }
-@keyframes recede { to { transform: scale(0.955) translateY(-12px); opacity: 0; } }
+@keyframes recede { to { transform: scale(0.955) translateY(-12px); opacity: 0.5; } }
 @keyframes drop { to { transform: translateY(100%); } }
-@keyframes emerge { from { transform: scale(0.955) translateY(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes emerge { from { transform: scale(0.955) translateY(-12px); opacity: 0.5; } to { transform: none; opacity: 1; } }
 
 /* Pushes: the new page slides in from the right over the old one, which
    drifts left a little and dims; Back reverses it. Same curve as the sheet. */
