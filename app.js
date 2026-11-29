@@ -10,7 +10,7 @@
 
 const STORE_KEY = 'sr-state-v2';
 const V1_KEY = 'sr-state-v1';        // read-only: migration source, never written
-const APP_VERSION = '3.9.0';
+const APP_VERSION = '3.10.0';
 
 let state = null;
 
@@ -2427,9 +2427,33 @@ function restDockHTML() {
   return `${out ? '<div class="rest-done rest-ghost rest-drop" aria-hidden="true">Rest done</div>' : ''}<div class="rest-idle${out ? ' enter' : ''}">${btn('normal', normalRestSec())}${btn('heavy', h)}</div>`;
 }
 
+function dockKind(el) {
+  if (!el) return '';
+  return el.classList.contains('rest-running') ? 'run' : el.classList.contains('rest-idle') ? 'idle' : 'done';
+}
 function renderRestDock() {
   const dock = $('#restdock');
-  if (dock) { dock.classList.toggle('moving', !!restMotion); dock.innerHTML = restDockHTML(); }
+  if (!dock) return;
+  const old = dock.querySelector(':scope > :not(.rest-ghost)');
+  const was = dockKind(old);
+  dock.classList.toggle('moving', !!restMotion);
+  dock.innerHTML = restDockHTML();
+  // Timers <-> running clock: a short cross-fade, never a hard cut.
+  // (Rest done keeps its own clap and reel.)
+  const now = dockKind(dock.querySelector(':scope > :not(.rest-ghost)'));
+  if (!restMotion && !reducedMotion() && old && was !== now && was !== 'done' && now !== 'done') {
+    const g = old.cloneNode(true);
+    g.classList.add('rest-ghost', 'rest-fade');
+    g.setAttribute('aria-hidden', 'true');
+    g.querySelectorAll('[data-action],[data-rest-time],[data-rest-fill]').forEach((n) => {
+      n.removeAttribute('data-action'); n.removeAttribute('data-rest-time'); n.removeAttribute('data-rest-fill');
+    });
+    g.removeAttribute('data-action');
+    dock.appendChild(g);
+    const fresh = dock.querySelector(':scope > :not(.rest-ghost)');
+    if (fresh) fresh.classList.add('rest-arrive');
+    setTimeout(() => g.remove(), 260);
+  }
 }
 function updateRestTime(left) {
   const t = $('[data-rest-time]');

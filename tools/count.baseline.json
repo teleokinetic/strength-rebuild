@@ -1,0 +1,18 @@
+{
+ "curves": {
+  "typed": 16,
+  "different": 12
+ },
+ "times": {
+  "typed": 96,
+  "different": 41
+ },
+ "corners": {
+  "typed": 22,
+  "different": 9
+ },
+ "pressed": {
+  "typed": 0,
+  "different": 0
+ }
+}

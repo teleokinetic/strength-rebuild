@@ -1,0 +1,37 @@
+/* shared.css — the pieces Forte and Strength Rebuild share: how things move and feel.
+   Names only. No colour, no ornaments, no words: those stay each app's own.
+
+   THE SAME BYTES LIVE IN BOTH REPOS (teleokinetic/forte and teleokinetic/strength-rebuild).
+   Change this file in one app, copy it to the other in the same sitting, then run
+   `python3 tools/count.py` in both. The rules these numbers serve are in the README
+   under "Motion rules". */
+
+:root {
+  /* curves */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);        /* everyday: presses, fades, small moves */
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);   /* a small thing arriving; goes about 10% past its mark */
+  --sheet: cubic-bezier(0.32, 0.72, 0, 1);       /* big things: sheets, pushes, folds; never goes past */
+
+  /* times */
+  --t-press: 0.16s;       /* anything answering a thumb */
+  --t-fold-open: 0.34s;   /* a drawer opening by height (the sheet's curve at two-thirds length) */
+  --t-fold-close: 0.28s;
+  --t-sheet: 0.52s;       /* the session rising */
+  --t-leave: 0.44s;       /* the session dropping away; front-loaded, answers at once */
+  --t-push: 0.5s;         /* a page sliding in from the right */
+  --t-pop: 0.42s;         /* and going back */
+
+  /* corners */
+  --r-hero: 26px;         /* the Up next card */
+  --r-card: 18px;
+  --r-btn: 16px;          /* Start, Finish, the rest buttons */
+  --r-ctl: 12px;
+  --r-sm: 9px;
+
+  /* pressed sizes */
+  --press-card: 0.982;
+  --press-btn: 0.96;
+  --press-key: 0.92;
+  --press-ring: 0.88;
+  --press-dim: 0.55;      /* text that dims instead of shrinking */
+}
