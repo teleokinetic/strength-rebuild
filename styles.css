@@ -229,6 +229,11 @@ input:focus-visible, textarea:focus-visible { outline: none; }
   padding: 10px 14px 10px 10px; margin: -10px -14px -10px -10px;
 }
 .backlink .ico { width: 22px; height: 22px; margin-left: -4px; }
+/* The session's bar: close chevron, the day's name, its letter. */
+.sheetbar { justify-content: flex-start; gap: 6px; min-height: 48px; margin-bottom: 2px; }
+.sheetbar .closer { color: var(--dim); padding: 11px 8px 11px 10px; margin: 0 0 0 -10px; }
+.sheetbar .closer .ico { width: 24px; height: 24px; margin: 0; }
+.sheetbar .dayhead-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* A small label over a group of rows. Sentence case, the one grey. */
 .eyebrow, .peyebrow-word, .recap-head, .editfield span, .group-head {
@@ -378,7 +383,7 @@ body.settle-in #app .hill-line path { stroke-dasharray: 1 2; stroke-dashoffset: 
 .dayhead { margin: 2px 0 12px; }
 .dayhead-name { font-size: var(--fs-l); font-weight: 600; letter-spacing: -0.024em; line-height: 1.15; }
 .dayhead-sub { display: block; color: var(--dim); font-size: var(--fs-s); margin-top: 3px; }
-.dayhead-off { margin-top: 6px; font-size: var(--fs-s); color: var(--accent-ink); line-height: 1.35; }
+.dayhead-off { margin: 0 0 8px; font-size: var(--fs-s); color: var(--accent-ink); line-height: 1.35; }
 
 /* ---------- the session is a sheet ----------
    It stops just under the status bar with a round top edge, and home stays
@@ -617,9 +622,9 @@ html[data-view="day"]:not(.scrolled) body::before { opacity: 0; }
 
 .slot { position: relative; padding: 0 var(--gutter); }
 .slot + .slot::before { left: calc(var(--gutter) + 40px); }
-.slot-row { display: flex; align-items: center; gap: 12px; min-height: 60px; }
+.slot-row { display: flex; align-items: center; gap: 12px; min-height: 58px; }
 .slot-main {
-  flex: 1; min-width: 0; text-align: left; padding: 10px 0;
+  flex: 1; min-width: 0; text-align: left; padding: 8px 0 9px;
   display: flex; flex-direction: column; gap: 1px;
 }
 .slot-name { font-size: var(--fs-m); font-weight: 600; letter-spacing: -0.012em; line-height: 1.25; }

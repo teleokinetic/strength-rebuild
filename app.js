@@ -1654,13 +1654,18 @@ function nhStart() {
   nh.tick = setInterval(nhPaint, 100);
   nhPaint();
 }
-function nhPause() { if (nh.started && !nh.pausedAt) { nh.pausedAt = Date.now(); nhPaint(); } }
+// The buttons are redrawn on pause and resume: nhPaint only redraws them when
+// the phase changes, and a paused clock never changes phase (before v4 the
+// button kept saying Pause and there was no way back but End).
+function nhCtl() { const c = $('[data-nh-ctl]'); if (c) c.innerHTML = nhControlsHTML(); }
+function nhPause() { if (nh.started && !nh.pausedAt) { nh.pausedAt = Date.now(); nhPaint(); nhCtl(); } }
 function nhResume() {
   if (!nh.pausedAt) return;
   nhAudioInit();
   nh.pausedMs += Date.now() - nh.pausedAt;
   nh.pausedAt = 0;
   nhPaint();
+  nhCtl();
 }
 // Logs what was done (if any pull started) and stops the clock.
 function nhFinish(pulls) {
@@ -1741,7 +1746,7 @@ function icon(name, sw) {
 
 // Home: the date over a quiet greeting, and the gear. A session is a sheet
 // over home, so it closes downward; every other page steps back.
-function topbar(backTo, sheet, right) {
+function topbar(backTo, sheet, right, title) {
   if (!backTo) {
     const now = new Date();
     const date = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
@@ -1749,10 +1754,13 @@ function topbar(backTo, sheet, right) {
       <div class="greet"><div class="topdate">${esc(date)}</div><h1 class="greet-hi">${esc(greeting())}, Tanner</h1></div>
       <a class="gear" href="${'#/settings'}" aria-label="Settings">${icon('gear', 1.6)}</a></div>`;
   }
-  const left = sheet
-    ? `<a class="backlink" href="${backTo}" aria-label="Close session, back to home">${icon('down', 2.2)}Home</a>`
-    : `<a class="backlink" href="${backTo}">${icon('back', 2.2)}Back</a>`;
-  return `<div class="topbar">${left}${right ? `<span class="top-r">${esc(right)}</span>` : ''}</div>`;
+  // The session's bar is its title: a chevron that closes it, the day, its letter.
+  if (sheet) {
+    return `<div class="topbar sheetbar">
+      <a class="backlink closer" href="${backTo}" aria-label="Close session, back to home">${icon('down', 2.2)}</a>
+      <div class="dayhead-name">${esc(title || '')}</div>${right ? `<span class="top-r">${esc(right)}</span>` : ''}</div>`;
+  }
+  return `<div class="topbar"><a class="backlink" href="${backTo}">${icon('back', 2.2)}Back</a>${right ? `<span class="top-r">${esc(right)}</span>` : ''}</div>`;
 }
 
 // A day's display title ("Hinge & Pull") over its name ("Day B").
@@ -2598,11 +2606,8 @@ function viewDay(dayId) {
   const sprintLine = spr
     ? `<div class="dayhead-off">${esc(new Date(spr.at).toLocaleDateString(undefined, { weekday: 'long' }))} sprints · ${esc(String(spr.sprints))}${spr.note ? ' · ' + esc(spr.note) : ''}</div>` : '';
   return `
-    ${topbar('#/', true, daySub(day))}
-    <div class="dayhead">
-      <div class="dayhead-name">${esc(dayTitle(day))}</div>
-      ${sprintLine}
-    </div>
+    ${topbar('#/', true, daySub(day), dayTitle(day))}
+    ${sprintLine}
     <div class="dock">
       ${trailHTML(day)}
       <div id="restdock" class="restdock${restMotion ? ' moving' : ''}">${restDockHTML()}</div>
