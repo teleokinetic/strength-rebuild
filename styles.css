@@ -1193,6 +1193,74 @@ html[data-view="day"]:not(.scrolled) body::before { opacity: 0; }
 .nh-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .nh-sound { background: none; border: 0; color: var(--dim); font: inherit; font-size: var(--fs-s); padding: 8px 14px; }
 
+.sheet-done { font-size: var(--fs-m); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ---------- options under review ----------
+   Each is a class on <html> (see `opt` in app.js). These are the places the
+   redesign of Damiano's Practice went a different way, drawn in this look,
+   plus two ways back to how things were. They come out once picks are in. */
+
+/* cues only in the lift's sheet: every row is one line */
+.opt-cues-sheet .slot-cue { display: none; }
+
+/* the rest dock floats at the foot, under the thumb */
+#dockhost {
+  position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 10px);
+  z-index: 7; max-width: 540px; margin: 0 auto;
+  animation: dockin var(--t-sheet) var(--sheet) both;
+}
+#dockhost .dock {
+  position: static; margin: 0; padding: 10px 12px 12px; border-radius: 22px;
+  background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28), 0 0 0 0.5px var(--line);
+}
+#dockhost .dock::after { display: none; }
+#dockhost .restdock.moving { margin: -10px -12px -12px; padding: 10px 12px 12px; border-radius: 0 0 22px 22px; }
+#dockhost .restdock .rest-ghost { left: 12px; right: 12px; top: 10px; }
+#dockhost .restdock .rest-ghost.rest-fade { left: 0; right: 0; top: 0; }
+@keyframes dockin { from { transform: translateY(140%); } }
+.opt-dock-bottom #app[data-view="day"] { padding-bottom: calc(env(safe-area-inset-bottom) + 150px); }
+.opt-dock-bottom #app[data-view="day"] .slots { margin-top: 6px; }
+.opt-dock-bottom #toast { bottom: auto; top: calc(env(safe-area-inset-top) + 10px); transform: translateX(-50%) translateY(-14px) scale(0.96); }
+.opt-dock-bottom #toast.show { transform: translateX(-50%) translateY(0) scale(1); }
+
+/* Rest done arrives as one small pop, and leaves by cross-fade */
+.opt-restdone-pop .rest-done.rest-arrive {
+  animation: rd-pop 0.4s cubic-bezier(0.34, 1.28, 0.64, 1) both, restpulse 1s ease-in-out 0.4s infinite alternate;
+}
+@keyframes rd-pop { from { opacity: 0; transform: scale(0.9); } }
+
+/* one weight for words (a filled button keeps a little more) */
+.opt-one-weight :is(.greet-hi, .upnext-name, .upnext-k, .dr-name, .week-k, .wk-day.today .wk-l, .dayhead-name, .slot-name, .mname,
+  .setlabel, .progrow-name, .lrow-name, .off-k, .sheet-title b, .rrow-name, .finish-line, .ledger-title, .splash-hi, .nh-phase,
+  .lad-name, .pill, .pairtag, .pair-note, .eyebrow, .peyebrow-word, .recap-head, .editfield span, .group-head, .warmup-tag,
+  .seg.on, .setbtn, .chip-add, .chip-rung, .mnum b, .tline b, .grow-link.add) { font-weight: 400; }
+.opt-one-weight :is(.upnext-go, .finishbtn, .rest-done) { font-weight: 500; }
+
+/* no greeting screen: home rises into place and the oak draws where it stands */
+body.arrive #app > * { animation: rise 0.5s var(--ease) both; }
+body.arrive #app > :nth-child(2) { animation-delay: 0.03s; }
+body.arrive #app > :nth-child(3) { animation-delay: 0.06s; }
+body.arrive #app > :nth-child(n+4) { animation-delay: 0.09s; }
+body.arrive #app .hill-line path { stroke-dasharray: 1 2; stroke-dashoffset: 1; animation: draw 0.6s cubic-bezier(0.45, 0, 0.15, 1) 0.1s forwards; }
+
+/* the session takes the whole screen, as before: no gap, nothing behind */
+.opt-session-full #app[data-view="day"] {
+  margin-top: 0; padding-top: calc(env(safe-area-inset-top) + 6px); min-height: 100dvh; border-radius: 0; box-shadow: none;
+}
+.opt-session-full #app.sheet-in, .opt-session-full .ghost.drop { border-radius: 18px 18px 0 0; box-shadow: var(--float); }
+.opt-session-full .ghost.drop { top: 0; }
+.opt-session-full .ghost.drop .ghost-page, .opt-session-full .ghost-page[data-view="day"] { padding-top: calc(env(safe-area-inset-top) + 6px); }
+.opt-session-full .backdrop:not(.recede) { display: none; }
+.opt-session-full html[data-view="day"] body::before, html.opt-session-full[data-view="day"] body::before { opacity: 1; }
+
+/* Up next in one raised panel, the oak standing inside it */
+.opt-home-panel .upnext {
+  background: var(--surface); border-radius: 22px; padding: 22px 20px 20px; margin-top: 30px; overflow: hidden;
+  box-shadow: 0 0 0 0.5px var(--sep);
+}
+.opt-home-panel .hill { margin-top: 64px; }
+
 /* ---------- Reduce Motion ----------
    Last in the file so nothing above outranks it: no transitions, no
    animations, and everything that draws itself is simply drawn. */

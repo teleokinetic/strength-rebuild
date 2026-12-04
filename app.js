@@ -703,6 +703,11 @@ function cap(s) { s = String(s); return s.charAt(0).toUpperCase() + s.slice(1); 
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// Options still under review (Dec 2026 redesign): each is a class on <html>,
+// `opt-<name>`, set by the review page or by ?opt=name,name in the address.
+// Once Tanner has picked, the losers come out and the winners lose the switch.
+const opt = (name) => document.documentElement.classList.contains('opt-' + name);
+
 function findDay(dayId) { return state.program.days.find((d) => d.id === dayId); }
 function findSlot(day, slotId) { return day ? day.slots.find((s) => s.id === slotId) : null; }
 // Kettlebell slots weigh in kg (the bells jump by kilograms); everything
@@ -1380,7 +1385,7 @@ let restMotion = null;   // 'in' | 'out' | null
 let restMotionT = null;
 function playRestMotion(kind) {
   clearTimeout(restMotionT);
-  restMotion = reducedMotion() ? null : kind;
+  restMotion = reducedMotion() || opt('restdone-pop') ? null : kind;
   if (!restMotion) return;
   // When it's over, draw the dock still — this also clears out the ghosts.
   restMotionT = setTimeout(() => { restMotion = null; renderRestDock(); }, 1100);
@@ -1960,6 +1965,16 @@ function weekStripHTML(st) {
    and the page settles in under them. Tap to skip. Once per launch, from
    home only, never under reduced motion. */
 
+// Under the `no-greeting` option home is simply there: its parts rise a few
+// pixels one after another and the oak draws itself where it stands.
+function playArrival() {
+  if (reducedMotion()) return;
+  const oak = $('#app .upnext-oak');
+  if (oak) oak.classList.add('grow');
+  document.body.classList.add('arrive');
+  setTimeout(() => { document.body.classList.remove('arrive'); if (oak) oak.classList.remove('grow'); }, 1400);
+}
+
 let splashTimer = null;
 function showSplash() {
   if (reducedMotion()) return;
@@ -2386,19 +2401,32 @@ function liftSheetHTML(day, slot) {
   if (slot.backoff) sub.push(backoffText(day.id, slot));
   const total = setTarget(slot);
   const n = (a && a.sets) || 0;
-  const go = done ? '' : total ? `Log set ${Math.min(n + 1, total)} of ${total}` : 'Mark done';
-  return `
+  const head = `
     <div class="sheet-head">
       <div class="sheet-title" data-sheet-grab><b>${esc(slot.name)}</b><span>${esc(sub.filter(Boolean).join(' · '))}</span></div>
       <button class="sheet-x" data-action="sheet-close" aria-label="Close">${icon('close', 2.2)}</button>
     </div>
-    ${slot.cue ? `<p class="sheet-cue">${esc(slot.cue)}</p>` : ''}
+    ${slot.cue ? `<p class="sheet-cue">${esc(slot.cue)}</p>` : ''}`;
+  // A finished lift is closed for adjusting, as it always was (its editor
+  // used to be hidden). Its sheet says what was banked and offers the one
+  // thing the check does: clear it.
+  if (done) {
+    const w = slot.track && !slot.bw ? effectiveWeight(day.id, slot) : '';
+    const banked = setRepsText(day.id, slot);
+    const line = [w === '' || w == null ? '' : `${slot.added ? '+' : ''}${w} ${unitOf(slot)}`, banked].filter(Boolean).join(' · ');
+    return `${head}
+      ${warmup}${menu}
+      ${line ? `<p class="sheet-done">${esc(line)}</p>` : ''}
+      <button class="finishbtn sheet-go" data-action="sheet-log" data-slot="${slot.id}">${total ? 'Clear these sets' : 'Mark not done'}</button>`;
+  }
+  const go = total ? `Log set ${Math.min(n + 1, total)} of ${total}` : 'Mark done';
+  return `${head}
     ${warmup}${rungs}${menu}${steppers}
     <div class="note-edit" data-noteedit="${slot.id}">
       <textarea rows="2" data-action="notetext" data-slot="${slot.id}"
         placeholder="Note for today">${esc(note)}</textarea>
     </div>
-    ${go ? `<button class="finishbtn solid sheet-go" data-action="sheet-log" data-slot="${slot.id}">${go}</button>` : ''}`;
+    <button class="finishbtn solid sheet-go" data-action="sheet-log" data-slot="${slot.id}">${go}</button>`;
 }
 
 function openLiftSheet(slotId) {
@@ -2503,7 +2531,7 @@ function renderRestDock() {
   // Timers <-> running clock: a short cross-fade, never a hard cut.
   // (Rest done keeps its own clap and reel.)
   const now = dockKind(dock.querySelector(':scope > :not(.rest-ghost)'));
-  if (!restMotion && !reducedMotion() && old && was !== now && was !== 'done' && now !== 'done') {
+  if (!restMotion && !reducedMotion() && old && was !== now && (opt('restdone-pop') || (was !== 'done' && now !== 'done'))) {
     const g = old.cloneNode(true);
     g.classList.add('rest-ghost', 'rest-fade');
     g.setAttribute('aria-hidden', 'true');
@@ -2596,6 +2624,27 @@ function tieSVG() {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8h13m0 0-3-3m3 3-3 3M17 16H4m0 0 3-3m-3 3 3 3"/></svg>`;
 }
 
+// The dock: the session's trail and the rest buttons. Pinned under the title;
+// under the `dock-bottom` option it floats at the foot instead, in a host of
+// its own outside the page so it stays put while the sheet moves.
+let pendingDock = '';
+function dockSlotHTML(day) {
+  const html = `
+    <div class="dock">
+      ${trailHTML(day)}
+      <div id="restdock" class="restdock${restMotion ? ' moving' : ''}">${restDockHTML()}</div>
+    </div>`;
+  if (!opt('dock-bottom')) return html;
+  pendingDock = html;
+  return '';
+}
+function setDockHost(html) {
+  let h = $('#dockhost');
+  if (!html) { if (h) h.remove(); return; }
+  if (!h) { h = document.createElement('div'); h.id = 'dockhost'; document.body.appendChild(h); }
+  h.innerHTML = html;
+}
+
 function viewDay(dayId) {
   const day = findDay(dayId);
   if (!day) { location.hash = '#/'; return ''; }
@@ -2608,10 +2657,7 @@ function viewDay(dayId) {
   return `
     ${topbar('#/', true, daySub(day), dayTitle(day))}
     ${sprintLine}
-    <div class="dock">
-      ${trailHTML(day)}
-      <div id="restdock" class="restdock${restMotion ? ' moving' : ''}">${restDockHTML()}</div>
-    </div>
+    ${dockSlotHTML(day)}
     <div class="slots">${slotsHTML(day)}</div>
     <button class="finishbtn ${allDone ? 'ready' : ''}" data-action="finish" data-day="${day.id}">Finish session</button>
     <button class="discardbtn ${a ? '' : 'off'}" data-action="discard" data-day="${day.id}">Discard session</button>`;
@@ -2945,6 +2991,7 @@ function setBackdrop(view, motion) {
 
 function render() {
   currentSlotId = null;
+  pendingDock = '';
   closeSheet(true);
   const hash = location.hash || '#/';
   const parts = hash.replace(/^#\//, '').split('/');
@@ -2973,6 +3020,7 @@ function render() {
   app.setAttribute('data-view', parts[0] || 'home');
   document.documentElement.setAttribute('data-view', parts[0] || 'home');
   app.innerHTML = html;
+  setDockHost(pendingDock);
   setBackdrop(parts[0] === 'day' && parts[1] && html ? 'day' : '', motion);
   window.scrollTo(0, 0);
   const ENTER = { in: 'sheet-in', out: 'emerge', push: 'push-in', pop: 'pop-in' };
@@ -3705,4 +3753,4 @@ if (syncOn()) syncPush();
 // sessionStorage survives the self-reload into an update, not a relaunch.
 let greeted = false;
 try { greeted = sessionStorage.getItem('sr-greeted') === '1'; sessionStorage.setItem('sr-greeted', '1'); } catch (e) {}
-if (!greeted && (location.hash || '#/') === '#/') showSplash();
+if (!greeted && (location.hash || '#/') === '#/') { if (opt('no-greeting')) playArrival(); else showSplash(); }
