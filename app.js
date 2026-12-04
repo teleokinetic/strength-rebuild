@@ -10,7 +10,7 @@
 
 const STORE_KEY = 'sr-state-v2';
 const V1_KEY = 'sr-state-v1';        // read-only: migration source, never written
-const APP_VERSION = '3.9.0';
+const APP_VERSION = '4.0.0';
 
 let state = null;
 
@@ -1739,19 +1739,20 @@ function icon(name, sw) {
     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name]}</svg>`;
 }
 
-// Home: the date and the gear. A session is a sheet over home, so it
-// closes downward; every other page steps back.
-function topbar(backTo, sheet) {
+// Home: the date over a quiet greeting, and the gear. A session is a sheet
+// over home, so it closes downward; every other page steps back.
+function topbar(backTo, sheet, right) {
   if (!backTo) {
     const now = new Date();
     const date = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-    return `<div class="topbar home"><div class="topdate">${esc(date)}</div>
-      <a class="gear" href="${'#/settings'}" aria-label="Settings">${icon('gear', 1.8)}</a></div>`;
+    return `<div class="topbar home">
+      <div class="greet"><div class="topdate">${esc(date)}</div><h1 class="greet-hi">${esc(greeting())}, Tanner</h1></div>
+      <a class="gear" href="${'#/settings'}" aria-label="Settings">${icon('gear', 1.6)}</a></div>`;
   }
   const left = sheet
-    ? `<a class="backlink" href="${backTo}" aria-label="Close session, back to home">${icon('down', 2.4)}Home</a>`
-    : `<a class="backlink" href="${backTo}">${icon('back', 2.4)}Back</a>`;
-  return `<div class="topbar">${left}</div>`;
+    ? `<a class="backlink" href="${backTo}" aria-label="Close session, back to home">${icon('down', 2.2)}Home</a>`
+    : `<a class="backlink" href="${backTo}">${icon('back', 2.2)}Back</a>`;
+  return `<div class="topbar">${left}${right ? `<span class="top-r">${esc(right)}</span>` : ''}</div>`;
 }
 
 // A day's display title ("Hinge & Pull") over its name ("Day B").
@@ -1763,10 +1764,6 @@ function daySub(day) { return day.title ? day.name : day.subtitle; }
    the Progression strip (with the targets drawn small), and this week at
    the foot. Opens with the greeting, which first plays as its own brief
    screen at launch and then settles into place. Sized to fit one screen. */
-
-function greetingHTML() {
-  return `<div class="greet"><h1 class="greet-hi">${esc(greeting())}, Tanner</h1></div>`;
-}
 
 // The day he's on: an open session wins. Days with a weekday (dow) follow
 // the calendar — today's day until it's done today, then the next one on
@@ -1834,29 +1831,35 @@ function whenLabel(day) {
   return d.toLocaleDateString(undefined, { weekday: 'long' });
 }
 
+// The hill the oak stands on: one line across the page, rising to a crest
+// under the trunk. Drawn at its own size and anchored right, so the crest
+// stays under the oak at any width.
+function hillSVG() {
+  return `<svg class="hill-line" viewBox="0 0 700 30" width="700" height="30" aria-hidden="true">
+    <path pathLength="1" d="M0 24 C 240 24 420 24 508 20.5 C 568 18 598 7 634 7 C 662 7 684 10 700 14"
+      fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`;
+}
+
 function viewHome() {
   const next = suggestedDay();
   const st = rhythmStats();
-  const rows = (days) => `<div class="group homerows">${days.map((d) => `
+  const rows = (days) => `<div class="homerows">${days.map((d) => `
     <a class="dayrow" href="#/day/${d.id}">
       <span class="dr-name">${esc(dayTitle(d))}</span>
-      <span class="dr-when">${dayStatusHTML(d)}</span>${icon('chev', 2.4)}
+      <span class="dr-when">${dayStatusHTML(d)}</span>${icon('chev', 2.2)}
     </a>`).join('')}${offRowHTML()}${progRowHTML()}</div>`;
-  if (!next) return `${topbar()}${greetingHTML()}${weekStripHTML(st)}${rows([])}`;
+  if (!next) return `${topbar()}${weekStripHTML(st)}${rows([])}`;
   const live = !!(state.active && state.active.dayId === next.id);
   const when = whenLabel(next);
   const others = state.program.days.filter((d) => d.id !== next.id);
   return `
     ${topbar()}
-    ${greetingHTML()}
     <a class="upnext" href="#/day/${next.id}">
       <span class="upnext-k ${live ? 'live' : ''}">${live ? 'In progress' : `Up next${when ? ' · ' + esc(when) : ''}`}</span>
       <span class="upnext-name">${esc(dayTitle(next))}</span>
       <span class="upnext-sub">${esc(daySub(next))}</span>
-      <span class="upnext-foot">
-        <span class="upnext-go">${live ? 'Resume' : 'Start'}${icon('chev', 2.6)}</span>
-        ${oakSVG('upnext-oak')}
-      </span>
+      <span class="hill">${oakSVG('upnext-oak')}${hillSVG()}</span>
+      <span class="upnext-go">${live ? 'Resume' : 'Start'}</span>
     </a>
     ${weekStripHTML(st)}
     ${rows(others)}`;
@@ -1952,8 +1955,7 @@ function weekStripHTML(st) {
 let splashTimer = null;
 function showSplash() {
   if (reducedMotion()) return;
-  const target = $('.greet-hi');
-  if (!target) return;
+  if (!$('.greet-hi')) return;
   const old = $('.splash');
   if (old) old.remove();
   const now = new Date();
@@ -1974,15 +1976,17 @@ function showSplash() {
     if (settled) return;
     settled = true;
     clearTimeout(splashTimer);
-    const words = el.querySelector('.splash-hi');
-    const to = $('.greet-hi');
-    // A tap mid-rise would measure the words part-way up; finish the rise first.
-    words.style.animation = 'none';
-    words.style.opacity = '1';
+    // The oak walks to its hill; the words step aside and home settles in.
+    const oak = el.querySelector('.oak');
+    const to = $('#app .upnext-oak');
+    oak.classList.add('drawn');   // a tap mid-drawing finishes the drawing first
     if (to) {
-      const a = words.getBoundingClientRect();
+      const a = oak.getBoundingClientRect();
       const b = to.getBoundingClientRect();
-      words.style.transform = `translate(${(b.left - a.left).toFixed(1)}px, ${(b.top - a.top).toFixed(1)}px)`;
+      oak.style.transform = `translate(${(b.left - a.left).toFixed(1)}px, ${(b.top - a.top).toFixed(1)}px) scale(${(b.width / a.width).toFixed(4)})`;
+      oak.style.opacity = getComputedStyle(to).getPropertyValue('--orn') || '0.26';
+    } else {
+      oak.style.opacity = '0';
     }
     el.classList.add('settling');
     document.body.classList.remove('splashing');
@@ -2052,7 +2056,7 @@ function liftVerdictHTML(it) {
 
 function liftCardHTML(it) {
   const spark = it.pts.length
-    ? sparkSVG(it.pts, { w: 330, h: 46, stroke: 2.5, dot: 4, goal: it.goal, cls: 'tspark' }) : '';
+    ? sparkSVG(it.pts, { w: 330, h: 96, stroke: 2.5, dot: 4, goal: it.goal, cls: 'tspark' }) : '';
   const scheme = (it.slot.target || '').split('·')[0].trim();
   let tline;
   if (it.mode === 'w' && it.first !== it.cur) tline = `${it.first} → <b>${esc(it.label)} ${esc(unitOf(it.slot))}</b>`;
@@ -2098,17 +2102,30 @@ function arcCardHTML(it) {
   return `<div class="lad">${rows.join('')}<div class="lad-cap">${cap}</div></div>`;
 }
 
+// One row per lift, built like a session row: the name over a grey second
+// line, the thing to look at on the right (the trend, or the next load).
 function progRowItemHTML(it) {
-  const open = progOpen === it.ex;
-  const spark = it.motion === 'ready' || !it.pts.length ? ''
-    : sparkSVG(it.pts, { w: 64, h: 20, stroke: 1.8, dot: 2.5, cls: 'minispark' });
-  const pill = it.motion === 'ready' ? `<span class="vpill">→ ${esc(it.nextLabel)}</span>` : '';
-  const card = open ? (it.kind === 'arc' ? arcCardHTML(it) : liftCardHTML(it)) : '';
+  const ready = it.motion === 'ready';
+  const spark = ready || !it.pts.length ? ''
+    : sparkSVG(it.pts, { w: 72, h: 24, stroke: 1.8, dot: 2.5, cls: 'minispark' });
+  const pill = ready ? `<span class="vpill">→ ${esc(it.nextLabel)}</span>` : '';
   return `
-    <button class="mrow ${open ? 'open' : ''}" data-action="prog-toggle" data-key="${esc(it.ex)}">
-      <span class="mname">${esc(it.slot.name)}</span>${spark}
-      <span class="mnum">${it.phrase}</span>${pill}<span class="mchev">${icon('chev', 2.4)}</span>
-    </button>${card}`;
+    <button class="mrow ${it.motion}" data-action="prog-toggle" data-key="${esc(it.ex)}" aria-haspopup="dialog">
+      <span class="m-l"><span class="mname">${esc(it.slot.name)}</span><span class="mnum">${it.phrase}</span></span>
+      ${spark}${pill}
+    </button>`;
+}
+
+// A lift's detail opens as a sheet over the page: the trend drawn large,
+// the journey, and the verdict. The page behind stays where it was.
+function progSheetHTML(it) {
+  const scheme = (it.slot.target || '').split('·')[0].trim();
+  return `
+    <div class="sheet-head">
+      <div class="sheet-title" data-sheet-grab><b>${esc(it.slot.name)}</b><span>${esc(scheme)}</span></div>
+      <button class="sheet-x" data-action="sheet-close" aria-label="Close">${icon('close', 2.2)}</button>
+    </div>
+    ${it.kind === 'arc' ? arcCardHTML(it) : liftCardHTML(it)}`;
 }
 
 function viewProgression() {
@@ -2116,22 +2133,24 @@ function viewProgression() {
   const ready = items.filter((i) => i.motion === 'ready');
   const climbing = items.filter((i) => i.motion === 'climbing').sort((a, b) => b.lastBumpT - a.lastBumpT);
   const holding = items.filter((i) => i.motion === 'holding').sort((a, b) => b.streak - a.streak);
-  const section = (word, why, list) => (list.length ? `
+  const section = (word, why, list, cls) => (list.length ? `
     <div class="peyebrow"><span class="peyebrow-word">${word}</span><span class="peyebrow-why">${why}</span></div>
-    <div class="mlist">${list.map(progRowItemHTML).join('')}</div>` : '');
+    <div class="mlist ${cls || ''}">${list.map(progRowItemHTML).join('')}</div>` : '');
   const empty = items.length ? ''
     : '<p class="finish-hint">The page fills in as sessions land — log a session and come back.</p>';
-  // Targets answer "where am I" at the top; the motion sections below
-  // answer "what's moving".
+  // What to do next comes first; then where the targets stand; then
+  // what's moving and what isn't.
   return `
     ${topbar('#/')}
-    <div class="dayhead-name">Progression</div>
-    <div class="dayhead-sub">${esc(trainStats().line)}</div>
-    ${ledgerHTML()}
+    <div class="dayhead">
+      <div class="dayhead-name">Progression</div>
+      <div class="dayhead-sub">${esc(trainStats().line)}</div>
+    </div>
     ${empty}
-    ${section('Next session', 'at the top of their range', ready)}
+    ${section('Next session', 'at the top of their range', ready, 'ready')}
+    ${ledgerHTML()}
     ${section('Climbing', 'last bump first', climbing)}
-    ${section('Holding', HOLDING_AFTER + '+ sessions without a change', holding)}
+    ${section('Holding', HOLDING_AFTER + '+ sessions without a change', holding, 'holding')}
     <div class="fieldmark">${oakSVG()}</div>`;
 }
 
@@ -2283,10 +2302,10 @@ function ringHTML(slot, e, fresh) {
     </button>`;
 }
 
-// One line per exercise: ring · name over target · today's number. Tapping
-// the row opens a drawer with everything adjustable (steppers, ladder,
-// options, note), so the list keeps one quiet rhythm the whole way down.
-function slotCardHTML(day, slot, onMat) {
+// One line per exercise: ring · name over target · today's number. The cue
+// shows only on the lift (or pair) he is on, so the whole session reads on
+// one screen. Tapping the row opens a sheet with everything adjustable.
+function slotCardHTML(day, slot, onMat, g, focus) {
   const a = state.active && state.active.dayId === day.id ? state.active.entries[slot.id] : null;
   const note = a && a.note ? a.note : '';
   const done = !!(a && a.done);
@@ -2296,6 +2315,34 @@ function slotCardHTML(day, slot, onMat) {
   const pairNote = partners.length
     ? `<div class="pair-note">Pair with ${esc(pairNames(day, slot))} — ${partners.length > 1 ? 'cycle through' : 'alternate sets'}</div>`
     : '';
+  const hasMenu = slot.menu && slot.menu.length;
+  const hasRungs = Array.isArray(slot.rungs) && slot.rungs.length;
+  const sub = [esc(slot.target || '')];
+  if (slot.backoff) sub.push(`<span data-backoff="${slot.id}">${esc(backoffText(day.id, slot))}</span>`);
+  if (hasMenu) sub.push(`${slot.menu.length} options`);
+  const val = slot.track || hasRungs
+    ? `<button class="chip" data-action="expand" data-slot="${slot.id}" aria-label="Adjust">${valInnerHTML(day.id, slot)}</button>` : '';
+  return `
+    <div class="slot ${done ? 'done' : ''} ${a && a.sets && !done ? 'live' : ''} ${note.trim() ? 'has-note' : ''} ${focus ? 'focus' : ''}" data-slotcard="${slot.id}" data-g="${g}">
+      <div class="slot-row">
+        ${ringHTML(slot, a)}
+        <button class="slot-main" data-action="expand" data-slot="${slot.id}" aria-haspopup="dialog">
+          <span class="slot-name">${esc(slot.name)}<i class="note-dot" aria-label="has a note"></i></span>
+          <span class="slot-sub">${sub.filter(Boolean).join(' · ')}</span>${slot.reps && setTarget(slot) ? `<span class="slot-reps" data-setreps="${slot.id}">${esc(setRepsText(day.id, slot))}</span>` : ''}
+        </button>
+        ${val}
+      </div>
+      ${pairNote}
+      ${slot.cue ? `<div class="slot-cue"><div class="cue-in">${esc(slot.cue)}</div></div>` : ''}
+    </div>`;
+}
+
+// The lift's sheet: the cue in full, warm-up and options, weight and reps
+// under the thumb, the note, and a button that does what the ring does.
+function liftSheetHTML(day, slot) {
+  const a = state.active && state.active.dayId === day.id ? state.active.entries[slot.id] : null;
+  const note = a && a.note ? a.note : '';
+  const done = !!(a && a.done);
   const hasMenu = slot.menu && slot.menu.length;
   const menu = hasMenu
     ? `<ul class="menu">${slot.menu.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>` : '';
@@ -2313,7 +2360,7 @@ function slotCardHTML(day, slot, onMat) {
     const st = slot.step || 5;
     const weightRow = `
         <button class="step" data-action="step" data-slot="${slot.id}" data-d="-${st}">−${st}</button>
-        <input class="chip-input" type="number" inputmode="decimal" step="any"
+        <input class="chip-input" type="number" inputmode="decimal" step="any" aria-label="Weight"
                data-action="weight" data-slot="${slot.id}" value="${w === '' || w == null ? '' : esc(String(w))}">
         <button class="step" data-action="step" data-slot="${slot.id}" data-d="${st}">+${st}</button>`;
     steppers = `
@@ -2321,37 +2368,42 @@ function slotCardHTML(day, slot, onMat) {
         ${slot.bw ? '' : `<div class="edit-row"><span class="edit-tag">${esc(unitOf(slot))}</span>${weightRow}</div>`}
         ${slot.reps ? `<div class="edit-row"><span class="edit-tag">reps</span>
           <button class="step" data-action="rstep" data-slot="${slot.id}" data-d="-1">−1</button>
-          <input class="chip-input" type="number" inputmode="numeric"
+          <input class="chip-input" type="number" inputmode="numeric" aria-label="Reps"
                  data-action="reps" data-slot="${slot.id}" value="${r === '' || r == null ? '' : esc(String(r))}">
           <button class="step" data-action="rstep" data-slot="${slot.id}" data-d="1">+1</button>
         </div>` : ''}
       </div>`;
   }
-  const sub = [esc(slot.target || '')];
-  if (slot.backoff) sub.push(`<span data-backoff="${slot.id}">${esc(backoffText(day.id, slot))}</span>`);
-  if (hasMenu) sub.push(`${slot.menu.length} options`);
-  const val = slot.track || hasRungs
-    ? `<button class="chip" data-action="expand" data-slot="${slot.id}" aria-label="Adjust">${valInnerHTML(day.id, slot)}</button>` : '';
+  const sub = [slot.target || ''];
+  if (slot.backoff) sub.push(backoffText(day.id, slot));
+  const total = setTarget(slot);
+  const n = (a && a.sets) || 0;
+  const go = done ? '' : total ? `Log set ${Math.min(n + 1, total)} of ${total}` : 'Mark done';
   return `
-    <div class="slot ${done ? 'done' : ''} ${a && a.sets && !done ? 'live' : ''} ${note.trim() ? 'has-note' : ''}" data-slotcard="${slot.id}">
-      <div class="slot-row">
-        ${ringHTML(slot, a)}
-        <button class="slot-main" data-action="expand" data-slot="${slot.id}" aria-expanded="false">
-          <span class="slot-name">${esc(slot.name)}<i class="note-dot" aria-label="has a note"></i></span>
-          <span class="slot-sub">${sub.filter(Boolean).join(' · ')}</span>${slot.reps && setTarget(slot) ? `<span class="slot-reps" data-setreps="${slot.id}">${esc(setRepsText(day.id, slot))}</span>` : ''}
-        </button>
-        ${val}
-      </div>
-      ${pairNote}
-      ${slot.cue ? `<div class="slot-cue">${esc(slot.cue)}</div>` : ''}
-      <div class="slot-drawer hidden" data-drawer="${slot.id}"><div class="drawer-in">
-        ${warmup}${rungs}${menu}${steppers}
-        <div class="note-edit" data-noteedit="${slot.id}">
-          <textarea rows="2" data-action="notetext" data-slot="${slot.id}"
-            placeholder="Note for today">${esc(note)}</textarea>
-        </div>
-      </div></div>
-    </div>`;
+    <div class="sheet-head">
+      <div class="sheet-title" data-sheet-grab><b>${esc(slot.name)}</b><span>${esc(sub.filter(Boolean).join(' · '))}</span></div>
+      <button class="sheet-x" data-action="sheet-close" aria-label="Close">${icon('close', 2.2)}</button>
+    </div>
+    ${slot.cue ? `<p class="sheet-cue">${esc(slot.cue)}</p>` : ''}
+    ${warmup}${rungs}${menu}${steppers}
+    <div class="note-edit" data-noteedit="${slot.id}">
+      <textarea rows="2" data-action="notetext" data-slot="${slot.id}"
+        placeholder="Note for today">${esc(note)}</textarea>
+    </div>
+    ${go ? `<button class="finishbtn solid sheet-go" data-action="sheet-log" data-slot="${slot.id}">${go}</button>` : ''}`;
+}
+
+function openLiftSheet(slotId) {
+  const day = findDay(currentDayId());
+  const slot = findSlot(day, slotId);
+  if (!slot) return;
+  const card = () => $(`#app [data-slotcard="${slotId}"]`);
+  openSheet(liftSheetHTML(day, slot), {
+    label: slot.name, cls: 'sheet-lift',
+    onClose: () => { const c = card(); if (c) c.classList.remove('open'); },
+  });
+  const c = card();
+  if (c) c.classList.add('open');
 }
 
 // The row's number: weight (and reps), or today's rung on a ladder.
@@ -2368,8 +2420,10 @@ function valInnerHTML(dayId, slot) {
 let currentSlotId = null;
 
 function touchSlot(slotId) {
-  if (slotId === currentSlotId) return;
+  const same = slotId === currentSlotId;
   currentSlotId = slotId;
+  paintFocus();
+  if (same) return;
   if (!rest.running && !rest.done) renderRestDock();
 }
 
@@ -2427,9 +2481,33 @@ function restDockHTML() {
   return `${out ? '<div class="rest-done rest-ghost rest-drop" aria-hidden="true">Rest done</div>' : ''}<div class="rest-idle${out ? ' enter' : ''}">${btn('normal', normalRestSec())}${btn('heavy', h)}</div>`;
 }
 
+function dockKind(el) {
+  if (!el) return '';
+  return el.classList.contains('rest-running') ? 'run' : el.classList.contains('rest-idle') ? 'idle' : 'done';
+}
 function renderRestDock() {
   const dock = $('#restdock');
-  if (dock) { dock.classList.toggle('moving', !!restMotion); dock.innerHTML = restDockHTML(); }
+  if (!dock) return;
+  const old = dock.querySelector(':scope > :not(.rest-ghost)');
+  const was = dockKind(old);
+  dock.classList.toggle('moving', !!restMotion);
+  dock.innerHTML = restDockHTML();
+  // Timers <-> running clock: a short cross-fade, never a hard cut.
+  // (Rest done keeps its own clap and reel.)
+  const now = dockKind(dock.querySelector(':scope > :not(.rest-ghost)'));
+  if (!restMotion && !reducedMotion() && old && was !== now && was !== 'done' && now !== 'done') {
+    const g = old.cloneNode(true);
+    g.classList.add('rest-ghost', 'rest-fade');
+    g.setAttribute('aria-hidden', 'true');
+    g.querySelectorAll('[data-action],[data-rest-time],[data-rest-fill]').forEach((n) => {
+      n.removeAttribute('data-action'); n.removeAttribute('data-rest-time'); n.removeAttribute('data-rest-fill');
+    });
+    g.removeAttribute('data-action');
+    dock.appendChild(g);
+    const fresh = dock.querySelector(':scope > :not(.rest-ghost)');
+    if (fresh) fresh.classList.add('rest-arrive');
+    setTimeout(() => g.remove(), 260);
+  }
 }
 function updateRestTime(left) {
   const t = $('[data-rest-time]');
@@ -2438,38 +2516,70 @@ function updateRestTime(left) {
   if (f) f.style.width = Math.max(0, Math.min(100, (1 - left / rest.total) * 100)) + '%';
 }
 
-// Consecutive slots sharing a pair key sit together on one washed mat,
-// one tag saying the deal; scattered pair members keep their per-card
-// note instead. The tag goes quiet once every member is done.
-function slotsHTML(day) {
-  const a = state.active && state.active.dayId === day.id ? state.active : null;
+// The session's groups, in order: a pair or trio (consecutive slots sharing
+// a pair key) is one group; every other slot is its own.
+function sessionGroups(day) {
   const groups = [];
   for (const slot of day.slots) {
     const last = groups[groups.length - 1];
     if (last && last.pair && last.pair === slot.pair) last.slots.push(slot);
     else groups.push({ pair: slot.pair || null, slots: [slot] });
   }
-  // Unpaired neighbours share one card too, so the page reads as a few
-  // blocks instead of a stack of separate boxes.
-  const merged = [];
-  for (const g of groups) {
-    const solo = g.slots.length < 2;
-    const prev = merged[merged.length - 1];
-    if (solo && prev && prev.solo) prev.slots.push(...g.slots);
-    else merged.push({ solo, pair: g.pair, slots: g.slots.slice() });
+  return groups;
+}
+
+// The group he is on: the one he last touched while it still has work in
+// it; else one with sets under way; else the first with something left.
+// Only that group shows its cues. -1 once everything is done.
+function focusGroupIndex(day) {
+  const a = state.active && state.active.dayId === day.id ? state.active : null;
+  const gs = sessionGroups(day);
+  const open = (g) => g.slots.some((s) => !isDone(a, s));
+  if (currentSlotId) {
+    const i = gs.findIndex((g) => g.slots.some((s) => s.id === currentSlotId));
+    if (i !== -1 && open(gs[i])) return i;
   }
-  return merged.map((g) => {
-    if (g.solo) return `<div class="slotgroup">${g.slots.map((s) => slotCardHTML(day, s)).join('')}</div>`;
-    const allDone = g.slots.filter((s) => !s.optional).every((s) => isDone(a, s));
-    const trio = g.slots.length > 2;
+  const live = gs.findIndex((g) => g.slots.some((s) => a && a.entries[s.id] && a.entries[s.id].sets && !a.entries[s.id].done));
+  if (live !== -1) return live;
+  return gs.findIndex((g) => g.slots.some((s) => !s.optional && !isDone(a, s)));
+}
+function paintFocus() {
+  const day = findDay(currentDayId());
+  if (!day) return;
+  const i = focusGroupIndex(day);
+  document.querySelectorAll('#app .slot[data-g]').forEach((el) => {
+    el.classList.toggle('focus', Number(el.getAttribute('data-g')) === i);
+  });
+}
+
+// Consecutive slots sharing a pair key sit together as one block, joined by
+// a rail down the rings with one tag saying the deal; scattered pair
+// members keep their per-row note instead. The tag goes quiet once every
+// member is done. Unpaired neighbours simply follow one another.
+function slotsHTML(day) {
+  const a = state.active && state.active.dayId === day.id ? state.active : null;
+  const gs = sessionGroups(day);
+  const fi = focusGroupIndex(day);
+  const blocks = [];
+  gs.forEach((g, i) => {
+    const solo = g.slots.length < 2;
+    const prev = blocks[blocks.length - 1];
+    if (solo && prev && prev.solo) prev.items.push({ slot: g.slots[0], g: i });
+    else blocks.push({ solo, items: g.slots.map((s) => ({ slot: s, g: i })) });
+  });
+  return blocks.map((b) => {
+    if (b.solo) return `<div class="slotgroup">${b.items.map((x) => slotCardHTML(day, x.slot, false, x.g, x.g === fi)).join('')}</div>`;
+    const slots = b.items.map((x) => x.slot);
+    const allDone = slots.filter((s) => !s.optional).every((s) => isDone(a, s));
+    const trio = slots.length > 2;
     const word = trio ? 'Trio · cycle through' : 'Pair · alternate sets';
     return `
       <div class="pairmat ${allDone ? 'done' : ''}">
         <div class="pairtag">
-          <span class="pt-live">${tieSVG()}<span>${word}</span><span class="pairtag-rest">${fmtMMSS(pairRestSec(day, g.slots[0]))} rest</span></span>
+          <span class="pt-live">${tieSVG()}<span>${word}</span><span class="pairtag-rest">${fmtMMSS(pairRestSec(day, slots[0]))} rest</span></span>
           <span class="pt-done">${icon('check', 2.6)}${trio ? 'Trio done' : 'Pair done'}</span>
         </div>
-        ${g.slots.map((s) => slotCardHTML(day, s, true)).join('')}
+        ${b.items.map((x) => slotCardHTML(day, x.slot, true, x.g, x.g === fi)).join('')}
       </div>`;
   }).join('');
 }
@@ -2488,10 +2598,9 @@ function viewDay(dayId) {
   const sprintLine = spr
     ? `<div class="dayhead-off">${esc(new Date(spr.at).toLocaleDateString(undefined, { weekday: 'long' }))} sprints · ${esc(String(spr.sprints))}${spr.note ? ' · ' + esc(spr.note) : ''}</div>` : '';
   return `
-    ${topbar('#/', true)}
+    ${topbar('#/', true, daySub(day))}
     <div class="dayhead">
       <div class="dayhead-name">${esc(dayTitle(day))}</div>
-      <div class="dayhead-sub">${esc(daySub(day))}</div>
       ${sprintLine}
     </div>
     <div class="dock">
@@ -2501,15 +2610,6 @@ function viewDay(dayId) {
     <div class="slots">${slotsHTML(day)}</div>
     <button class="finishbtn ${allDone ? 'ready' : ''}" data-action="finish" data-day="${day.id}">Finish session</button>
     <button class="discardbtn ${a ? '' : 'off'}" data-action="discard" data-day="${day.id}">Discard session</button>`;
-}
-
-// As an exercise finishes, one soft halo widens off its ring.
-function ringHalo(ringEl) {
-  if (!ringEl || reducedMotion()) return;
-  const h = document.createElement('span');
-  h.className = 'halo';
-  ringEl.appendChild(h);
-  setTimeout(() => h.remove(), 1600);
 }
 
 // Confirm + recap in one card: the promise ("saves every tracked lift at the
@@ -2737,8 +2837,110 @@ function makeGhost(app, cls) {
   return g;
 }
 
+/* ---- sheets ----
+   One small sheet at a time, rising from the bottom over a dimmed page that
+   stays where it was. Used for a lift's weight and reps, and for a lift's
+   trend on Progression. Close: the ✕, a tap on the dimmed page, a pull down
+   on the handle, or leaving the page. The curve is the session's own. */
+let sheetEl = null;
+let sheetOnClose = null;
+function openSheet(html, opts) {
+  const o = opts || {};
+  closeSheet(true);
+  document.querySelectorAll('.sheet-root').forEach((n) => n.remove());
+  const el = document.createElement('div');
+  el.className = 'sheet-root' + (o.cls ? ' ' + o.cls : '');
+  el.innerHTML = `<div class="sheet-scrim" data-action="sheet-close"></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(o.label || '')}">
+      <div class="sheet-grab" data-sheet-grab><i></i></div>
+      <div class="sheet-body">${html}</div>
+    </div>`;
+  document.body.appendChild(el);
+  sheetEl = el;
+  sheetOnClose = o.onClose || null;
+  el.getBoundingClientRect();
+  el.classList.add('in');
+  sheetDrag(el);
+  sheetFit();
+}
+function closeSheet(now) {
+  const el = sheetEl;
+  if (!el) return;
+  sheetEl = null;
+  const cb = sheetOnClose;
+  sheetOnClose = null;
+  // A typed value is committed first (change fires on blur); the keyboard drops.
+  const f = document.activeElement;
+  if (f && el.contains(f)) f.blur();
+  flushSave();
+  const p = el.querySelector('.sheet');
+  if (p) { p.style.transition = ''; p.style.transform = ''; }
+  el.classList.remove('in');
+  el.classList.add('out');
+  if (now || reducedMotion()) el.remove();
+  else setTimeout(() => el.remove(), 380);
+  if (cb) cb();
+}
+// Pull the handle or the title down to close; let go early and it comes back.
+function sheetDrag(root) {
+  const panel = root.querySelector('.sheet');
+  let y0 = null, dy = 0, t0 = 0;
+  const down = (e) => { y0 = e.clientY; dy = 0; t0 = e.timeStamp; panel.style.transition = 'none'; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} };
+  const move = (e) => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); panel.style.transform = `translateY(${dy}px)`; };
+  const up = (e) => {
+    if (y0 == null) return;
+    const v = dy / Math.max(1, e.timeStamp - t0);
+    y0 = null;
+    panel.style.transition = '';
+    if (dy > 90 || (dy > 24 && v > 0.5)) closeSheet();
+    else panel.style.transform = '';
+  };
+  root.querySelectorAll('[data-sheet-grab]').forEach((g) => {
+    g.addEventListener('pointerdown', down);
+    g.addEventListener('pointermove', move);
+    g.addEventListener('pointerup', up);
+    g.addEventListener('pointercancel', up);
+  });
+}
+// The iPhone keyboard covers the bottom of the screen without moving a
+// fixed sheet; lift the sheet to sit on top of it.
+function sheetFit() {
+  if (!sheetEl || !window.visualViewport) return;
+  const vv = window.visualViewport;
+  const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+  const p = sheetEl.querySelector('.sheet');
+  if (!p) return;
+  p.style.bottom = kb > 1 ? kb + 'px' : '';
+  p.style.maxHeight = kb > 1 ? Math.max(220, vv.height - 12) + 'px' : '';
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', sheetFit);
+  window.visualViewport.addEventListener('scroll', sheetFit);
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheetEl) closeSheet(); });
+
+// Home stays showing behind the session: a still, dimmed, slightly smaller
+// copy in the band above the sheet's edge. Built from home itself, so it is
+// there on a cold start into a session too.
+function setBackdrop(view, motion) {
+  let b = $('.backdrop');
+  if (view !== 'day') { if (b) b.remove(); return; }
+  if (!b) {
+    b = document.createElement('div');
+    b.className = 'backdrop';
+    b.setAttribute('aria-hidden', 'true');
+    b.innerHTML = `<div class="backdrop-in"><div class="ghost-page" data-view="home">${viewHome()}</div></div>`;
+    b.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+    b.querySelectorAll('a, button').forEach((n) => n.setAttribute('tabindex', '-1'));
+    document.body.appendChild(b);
+  }
+  b.classList.toggle('recede', motion === 'in');
+  if (motion === 'in') setTimeout(() => b.classList.remove('recede'), 700);
+}
+
 function render() {
   currentSlotId = null;
+  closeSheet(true);
   const hash = location.hash || '#/';
   const parts = hash.replace(/^#\//, '').split('/');
   const view = parts[0] || 'home';
@@ -2747,8 +2949,8 @@ function render() {
   lastView = view;
   lastDepth = depth;
   const appEl = $('#app');
-  const GHOST = { in: 'recede', out: 'drop', push: 'behind', pop: 'away' };
-  if (motion && appEl.innerHTML) makeGhost(appEl, GHOST[motion]);
+  const GHOST = { out: 'drop', push: 'behind', pop: 'away' };
+  if (motion && GHOST[motion] && appEl.innerHTML) makeGhost(appEl, GHOST[motion]);
   if ((parts[0] === 'day' || parts[0] === 'finish') && parts[1]) resumeDraft(parts[1]);
   if (view !== 'nohangs') nhLeave();
   let html = '';
@@ -2766,6 +2968,7 @@ function render() {
   app.setAttribute('data-view', parts[0] || 'home');
   document.documentElement.setAttribute('data-view', parts[0] || 'home');
   app.innerHTML = html;
+  setBackdrop(parts[0] === 'day' && parts[1] && html ? 'day' : '', motion);
   window.scrollTo(0, 0);
   const ENTER = { in: 'sheet-in', out: 'emerge', push: 'push-in', pop: 'pop-in' };
   app.classList.remove('sheet-in', 'emerge', 'push-in', 'pop-in');
@@ -2783,6 +2986,8 @@ window.addEventListener('hashchange', render);
 let dockRaf = 0;
 function updateDock() {
   dockRaf = 0;
+  // Past the first couple of pixels the status-bar band frosts over.
+  document.documentElement.classList.toggle('scrolled', window.scrollY > 2);
   const d = $('.dock');
   if (!d) return;
   const pin = parseFloat(getComputedStyle(d).top) || 0;
@@ -2795,13 +3000,8 @@ window.addEventListener('scroll', () => { if (!dockRaf) dockRaf = requestAnimati
 let pendingErase = false;
 let pendingDiscard = false;
 
-function closeDrawers() {
-  document.querySelectorAll('[data-drawer]').forEach((d) => {
-    d.classList.add('hidden');
-    const c = d.closest('.slot');
-    if (c) { c.classList.remove('open'); const m = c.querySelector('.slot-main'); if (m) m.setAttribute('aria-expanded', 'false'); }
-  });
-}
+// The lift's sheet is the one editor; logging a set folds it away.
+function closeDrawers() { closeSheet(); }
 
 function currentDayId() {
   const m = (location.hash || '').match(/^#\/day\/([^/]+)/);
@@ -2872,13 +3072,17 @@ document.addEventListener('click', (ev) => {
   }
   if (action === 'rest-ack') { restAck(); return; }
 
+  if (action === 'sheet-close') { closeSheet(); return; }
+  if (action === 'sheet-log') {
+    // The sheet's button is the row's ring: same tap, same carry-forward.
+    const r = $(`#app .ring[data-slot="${t.getAttribute('data-slot')}"]`);
+    if (r) r.click();
+    return;
+  }
   if (action === 'prog-toggle') {
     const k = t.getAttribute('data-key');
-    progOpen = progOpen === k ? null : k;
-    // re-render in place: render() homes the scroll, so put it back
-    const y = window.scrollY;
-    render();
-    window.scrollTo(0, y);
+    const it = progressionData().find((x) => x.ex === k);
+    if (it) openSheet(progSheetHTML(it), { label: it.slot.name, cls: 'sheet-prog' });
     return;
   }
   if (action === 'targets-toggle') {
@@ -2890,18 +3094,8 @@ document.addEventListener('click', (ev) => {
     return;
   }
   if (action === 'expand') {
-    // One drawer open at a time keeps the list calm.
     const id = t.getAttribute('data-slot');
-    const box = $(`[data-drawer="${id}"]`);
-    if (!box) return;
-    const opening = box.classList.contains('hidden');
-    closeDrawers();
-    if (opening) {
-      box.classList.remove('hidden');
-      const card = box.closest('.slot');
-      card.classList.add('open');
-      card.querySelector('.slot-main').setAttribute('aria-expanded', 'true');
-    }
+    openLiftSheet(id);
     touchSlot(id);
     return;
   }
@@ -3009,7 +3203,6 @@ document.addEventListener('click', (ev) => {
         arc.style.strokeDashoffset = to;
       }
       fresh.classList.add('pop');
-      if (e.done) ringHalo(fresh);
     }
     refreshChip(dayId, slot);
     const rin = $(`[data-edit="${slotId}"] input[data-action="reps"]`);
@@ -3029,7 +3222,7 @@ document.addEventListener('click', (ev) => {
     e.rung = effectiveRung(dayId, slot) === name ? '' : name;
     save();
     const eff = effectiveRung(dayId, slot);
-    document.querySelectorAll(`[data-slotcard="${slotId}"] .rung`).forEach((el) => {
+    document.querySelectorAll(`.rung[data-slot="${slotId}"]`).forEach((el) => {
       el.classList.toggle('now', eff !== '' && el.getAttribute('data-rung') === eff);
     });
     refreshChip(dayId, slot);
