@@ -24,10 +24,6 @@ python3 -m http.server 8080
 
 Open `http://localhost:8080`. The program seed lives in `seed.js` (first run only — after that the program is edited in-app and lives in storage).
 
-## Options under review (Dec 2026)
-
-Two CSS-only switches are left on the v4 branch (a class `opt-<name>` on `<html>`, or `?opt=name,name` in the address): `bare` takes the panels and the Up next card away, `pairbar` brings back the sky bar beside a pair. They exist for the review page and for trying on a phone. Before shipping they come out, along with the `?opt=` reader in index.html. (Six earlier options were closed on Dec 4 and removed: cues only in the sheet, dock at the bottom, Rest done as a pop, one weight, no greeting screen, session full-screen.)
-
 ## Ship
 
 Push to `main`; GitHub Pages serves the root. Bump `CACHE` in `sw.js` and `APP_VERSION` in `app.js` when shipping changes so installed clients pick up the new version.

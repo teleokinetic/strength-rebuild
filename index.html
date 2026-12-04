@@ -23,13 +23,6 @@
     var t = s && s.settings && s.settings.theme;
     if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
   } catch (e) {}
-  // Trial switches for options still under review (see `opt` in app.js):
-  // ?opt=dock-bottom,cues-sheet turns them on for this visit.
-  try {
-    (new URLSearchParams(location.search).get('opt') || '').split(',').forEach(function (o) {
-      if (/^[a-z-]+$/.test(o)) document.documentElement.classList.add('opt-' + o);
-    });
-  } catch (e) {}
 </script>
 </head>
 <body>

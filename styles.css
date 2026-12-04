@@ -1238,10 +1238,7 @@ html[data-view="day"]:not(.scrolled) body::before { opacity: 0; }
    Marvin's way with components, applied here. Content sits on flat panels:
    no shadow, and in Dusk a hairline edge like his dark tiles. One thing per
    screen floats on a soft, deep shadow like his floating card: Up next, on
-   Home. Sheets float too. Everything else is the page.
-   (`opt-bare` on <html> takes the panels and the card away again, for
-   comparing with round 2; `opt-pairbar` brings back the sky bar beside a
-   pair. Both come out once picked.) */
+   Home. Sheets float too. Everything else is the page. */
 :root, :root[data-theme="dark"] {
   --panel-edge: inset 0 0 0 0.5px var(--sep);
   --card-float: 0 22px 55px rgba(0, 0, 0, 0.34), 0 8px 22px rgba(0, 0, 0, 0.22), inset 0 0 0 0.5px var(--sep);
@@ -1256,30 +1253,29 @@ html[data-view="day"]:not(.scrolled) body::before { opacity: 0; }
     --card-float: 0 22px 55px rgba(30, 48, 70, 0.14), 0 8px 22px rgba(30, 48, 70, 0.09);
   }
 }
-:root:not(.opt-bare) :is(.slotgroup, .pairmat, .homerows, .mlist, .group, .ledger-rows, .recap) {
+:is(.slotgroup, .pairmat, .homerows, .mlist, .group, .ledger-rows, .recap) {
   background: var(--surface); border-radius: 16px; margin-left: -8px; margin-right: -8px; box-shadow: var(--panel-edge);
 }
-:root:not(.opt-bare) :is(.slots, .settings) { margin-left: 0; margin-right: 0; }
-:root:not(.opt-bare) .slots { gap: 10px; margin-top: 4px; }
-:root:not(.opt-bare) :is(.slotgroup + .pairmat, .pairmat + .slotgroup, .pairmat + .pairmat) { margin-top: 0; }
-:root:not(.opt-bare) :is(.slotgroup + .pairmat, .pairmat + .slotgroup, .pairmat + .pairmat)::after,
-:root:not(.opt-bare) .homerows::before { display: none; }
-:root:not(.opt-bare) :is(.slot, .dayrow, .mrow, .setrow, .grow-link, .progrow, .litem, .rrow, .pairtag, .recap-head) { padding-left: 14px; padding-right: 14px; }
-:root:not(.opt-bare) :is(.dayrow + .dayrow, .mrow + .mrow, .group > * + *, .progrow + .progrow, .rrow + .rrow, .litem + .litem)::before { left: 14px; right: 0; }
-:root:not(.opt-bare) .slot + .slot::before { left: 54px; right: 0; }
-:root:not(.opt-bare) .recap-head { padding-top: 12px; }
-:root:not(.opt-bare) :is(.restbtn.heavy, .restbtn.quiet, .rest-running) { background: var(--surface); box-shadow: var(--panel-edge); }
+:is(.slots, .settings) { margin-left: 0; margin-right: 0; }
+.slots { gap: 10px; margin-top: 4px; }
+:is(.slotgroup + .pairmat, .pairmat + .slotgroup, .pairmat + .pairmat) { margin-top: 0; }
+:is(.slotgroup + .pairmat, .pairmat + .slotgroup, .pairmat + .pairmat)::after,
+.homerows::before { display: none; }
+:is(.slot, .dayrow, .mrow, .setrow, .grow-link, .progrow, .litem, .rrow, .pairtag, .recap-head) { padding-left: 14px; padding-right: 14px; }
+:is(.dayrow + .dayrow, .mrow + .mrow, .group > * + *, .progrow + .progrow, .rrow + .rrow, .litem + .litem)::before { left: 14px; right: 0; }
+.slot + .slot::before { left: 54px; right: 0; }
+.recap-head { padding-top: 12px; }
+:is(.restbtn.heavy, .restbtn.quiet, .rest-running) { background: var(--surface); box-shadow: var(--panel-edge); }
 /* a pair has its own panel now, so the bar beside it has nothing left to say */
-:root:not(.opt-bare) .pairmat::before { display: none; }
-:root.opt-pairbar:not(.opt-bare) .pairmat::before { display: block; left: 5px; }
+.pairmat::before { display: none; }
 /* Up next: the one floating card */
-:root:not(.opt-bare) .upnext {
+.upnext {
   background: var(--surface); border-radius: 26px; padding: 22px 20px 20px; margin-top: 26px; overflow: hidden;
   box-shadow: var(--card-float);
 }
-:root:not(.opt-bare) .hill { margin-top: 58px; }
-:root:not(.opt-bare) .week { margin-top: 34px; }
-:root:not(.opt-bare) .homerows { margin-top: 22px; }
+.hill { margin-top: 58px; }
+.week { margin-top: 34px; }
+.homerows { margin-top: 22px; }
 
 /* ---------- Reduce Motion ----------
    Last in the file so nothing above outranks it: no transitions, no

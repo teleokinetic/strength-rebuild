@@ -703,10 +703,6 @@ function cap(s) { s = String(s); return s.charAt(0).toUpperCase() + s.slice(1); 
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Options still under review (Dec 2026 redesign) are CSS only now: a class
-// `opt-<name>` on <html>, set by the review page or by ?opt=name,name in the
-// address. Left: `bare` (no panels) and `pairbar`. They come out once picked.
-
 function findDay(dayId) { return state.program.days.find((d) => d.id === dayId); }
 function findSlot(day, slotId) { return day ? day.slots.find((s) => s.id === slotId) : null; }
 // Kettlebell slots weigh in kg (the bells jump by kilograms); everything
