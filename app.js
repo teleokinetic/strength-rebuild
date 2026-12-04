@@ -878,12 +878,6 @@ function targetState(item) {
   return { cur: item.cur, pct: item.pct };
 }
 
-function recalTs() {
-  const parts = (state.settings.recalDate || '').split('-').map(Number);
-  if (parts.length !== 3 || !parts[0]) return null;
-  return new Date(parts[0], parts[1] - 1, parts[2]).getTime();
-}
-
 function ledgerRowsHTML() {
   return TARGETS.map((item) => {
     const s = targetState(item);
@@ -908,11 +902,6 @@ function ledgerRowsHTML() {
 
 function ledgerHTML() {
   const open = !!state.settings.targetsOpen;
-  const ts = recalTs();
-  const due = ts != null && Date.now() >= ts;
-  const check = due
-    ? `<a class="ledger-check due" href="#/settings">Export → recalibrate</a>`
-    : `<a class="ledger-check" href="#/settings">Export → recal ${ts != null ? esc(fmtDate(ts)) : '—'}</a>`;
   const body = open
     ? `<div class="ledger-rows">${ledgerRowsHTML()}</div>`
     : `<div class="eq">${TARGETS.map((item) => {
@@ -924,7 +913,6 @@ function ledgerHTML() {
     <div class="ledger">
       <div class="ledger-head">
         <button class="ledger-title" data-action="targets-toggle" aria-expanded="${open}">Targets<span class="caret ${open ? 'up' : ''}">${icon('down', 2.4)}</span></button>
-        ${check}
       </div>
       ${body}
     </div>`;
@@ -2032,12 +2020,9 @@ function showSplash() {
 function progRowHTML() {
   const items = progressionData();
   const readyCt = items.filter((i) => i.motion === 'ready').length;
-  const ts = recalTs();
-  const due = ts != null && Date.now() >= ts;
   return `
     <a class="dayrow progrow-home" href="#/progression">
-      <span class="dr-body"><span class="dr-name">Progression</span>
-        ${due ? '<span class="dr-sub due">Recalibration due — export first</span>' : ''}</span>
+      <span class="dr-name">Progression</span>
       ${readyCt ? `<span class="pill">${readyCt} ready</span>` : ''}${icon('chev', 2.4)}
     </a>`;
 }
@@ -2060,8 +2045,8 @@ function liftVerdictHTML(it) {
   }
   if (it.delta > 0) {
     const cad = it.bumps ? Math.max(1, Math.round(it.histLen / it.bumps)) : 0;
-    let line = `+${it.delta} in ${it.weeks} wks`;
-    if (cad) line += cad === 1 ? ', bumps most sessions' : `, bumps every ~${cad} sessions`;
+    // The sheet's head already says how far and how long; this line is the pace.
+    let line = !cad ? `+${it.delta} in ${it.weeks} wks` : cad === 1 ? 'Goes up most sessions' : `Goes up about every ${cad} sessions`;
     if (it.goal != null && it.cur < it.goal) {
       // Straight-line guess in dim ink; recalibration corrects it.
       const rate = it.delta / Math.max(1, it.tLast - it.tFirst);
@@ -2077,17 +2062,184 @@ function liftVerdictHTML(it) {
   return `<div class="tnext">Early days — ${it.histLen} session${it.histLen === 1 ? '' : 's'} logged</div>`;
 }
 
+// Every logged session of a lift, oldest first, with what the chart and the
+// session list need. Read-only.
+function liftSessions(ex, slot) {
+  const out = [];
+  for (const sess of state.sessions) {
+    const e = (sess.entries || []).find((x) => x.exerciseId === ex);
+    if (!e) continue;
+    const w = Number.isFinite(e.weight) && (e.weight > 0 || slot.added) && !slot.bw ? e.weight : null;
+    const sets = Array.isArray(e.repsBySet) ? e.repsBySet.filter((r) => r > 0) : [];
+    const r = e.reps > 0 ? e.reps : (sets.length ? Math.min(...sets) : null);
+    if (w == null && r == null) continue;
+    out.push({ t: sessionTs(sess), w, r, sets, note: (e.note || '').trim(), unit: e.unit || unitOf(slot) });
+  }
+  return out;
+}
+
+// What one session reads as: "180 lb × 6, 5, 5, 5".
+function sessionValueText(p, slot) {
+  const w = p.w == null ? '' : `${slot.added ? '+' : ''}${p.w} ${p.unit}`;
+  const r = p.sets.length ? '× ' + p.sets.join(', ') : p.r != null ? '× ' + p.r : '';
+  return [w, r].filter(Boolean).join(' ');
+}
+
+/* The trend chart. Time runs true along the bottom (a missed week is a gap),
+   months are marked, and every session is a dot. The load is a stair: a
+   working weight holds until the session it changes. Under it, on the same
+   dates, the reps of the lowest set against the slot's rep range: the climb
+   to the top of the range is what earns the next step. One measure per
+   panel, never two scales on one. Drag across it, or tap a session below,
+   and the line above the chart reads that day out. */
+const TR_W = 350;
+function trendChartHTML(it, pts) {
+  const slot = it.slot;
+  const hasW = pts.some((p) => p.w != null);
+  const hasR = pts.some((p) => p.r != null);
+  const padL = 36, padR = 14;
+  const m = slot.reps ? /(\d+)\s*[–—-]\s*(\d+)/.exec(slot.target || '') : null;
+  const lo = m ? parseInt(m[1], 10) : null, hi = m ? parseInt(m[2], 10) : null;
+  const t0 = startOfDay(pts[0].t);
+  const t1 = Math.max(Date.now(), pts[pts.length - 1].t);
+  const X = (t) => padL + ((t - t0) / Math.max(t1 - t0, 86400000)) * (TR_W - padL - padR);
+  const f = (n) => n.toFixed(1);
+
+  const panels = [];
+  if (hasW) panels.push({ key: 'w', h: 108, cap: `Load, ${pts.find((p) => p.w != null).unit}`, step: true });
+  if (hasR) panels.push({ key: 'r', h: hasW ? 60 : 108, cap: hasW ? 'Reps, lowest set' : 'Reps, lowest set', step: false });
+  let y = 18;
+  for (const pn of panels) {
+    const vals = pts.filter((p) => p[pn.key] != null).map((p) => p[pn.key]);
+    let min = Math.min(...vals), max = Math.max(...vals);
+    if (pn.key === 'r') { if (lo != null) min = Math.min(min, lo); if (hi != null) max = Math.max(max, hi); }
+    const ticks = min === max ? [min] : [min, max];
+    if (min === max) { min -= 1; max += 1; }
+    pn.y0 = y; pn.min = min; pn.max = max; pn.ticks = ticks;
+    pn.Y = (v) => pn.y0 + pn.h - ((v - min) / (max - min)) * (pn.h - 14) - 4;
+    y += pn.h + 30;
+  }
+  const bottom = y - 30;
+  const H = bottom + 22;
+
+  // months along the bottom; the first session's date at the left
+  let months = '';
+  const startLabel = new Date(t0).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  months += `<text class="tr-ax" x="${f(X(t0))}" y="${bottom + 16}">${esc(startLabel)}</text>`;
+  const d = new Date(t0); d.setDate(1); d.setMonth(d.getMonth() + 1);
+  while (d.getTime() <= t1) {
+    const x = X(d.getTime());
+    months += `<line class="tr-grid" x1="${f(x)}" y1="${panels[0].y0}" x2="${f(x)}" y2="${bottom}"/>`;
+    if (x - X(t0) > 44 && TR_W - padR - x > 16) months += `<text class="tr-ax" x="${f(x + 4)}" y="${bottom + 16}">${esc(d.toLocaleDateString(undefined, { month: 'short' }))}</text>`;
+    d.setMonth(d.getMonth() + 1);
+  }
+
+  let body = '';
+  for (const pn of panels) {
+    const k = pn.key;
+    const ps = pts.filter((p) => p[k] != null);
+    body += `<text class="tr-cap" x="0" y="${pn.y0 - 6}">${esc(pn.cap)}</text>`;
+    for (const tv of pn.ticks) {
+      const top = k === 'r' && hi != null && tv === hi;
+      body += `<line class="tr-grid${top ? ' top' : ''}" x1="${padL}" y1="${f(pn.Y(tv))}" x2="${TR_W - padR + 8}" y2="${f(pn.Y(tv))}"/>
+        <text class="tr-ax" text-anchor="end" x="${padL - 8}" y="${f(pn.Y(tv) + 4)}">${k === 'w' && slot.added ? '+' : ''}${tv}</text>`;
+    }
+    let path = `M ${f(X(ps[0].t))} ${f(pn.Y(ps[0][k]))}`;
+    for (let i = 1; i < ps.length; i++) path += pn.step ? ` H ${f(X(ps[i].t))} V ${f(pn.Y(ps[i][k]))}` : ` L ${f(X(ps[i].t))} ${f(pn.Y(ps[i][k]))}`;
+    const base = pn.y0 + pn.h;
+    if (pn.step && ps.length > 1) body += `<path class="tr-area" d="${path} V ${base} H ${f(X(ps[0].t))} Z"/>`;
+    body += `<line class="tr-base" x1="${padL}" y1="${base}" x2="${TR_W - padR + 8}" y2="${base}"/>`;
+    if (ps.length > 1) body += `<path class="tr-line" d="${path}"/>`;
+    ps.forEach((p, i) => {
+      const last = i === ps.length - 1;
+      body += `<circle class="tr-dot${last ? ' end' : ''}" cx="${f(X(p.t))}" cy="${f(pn.Y(p[k]))}" r="${last ? 4.5 : 2.6}"/>`;
+    });
+    body += `<circle class="tr-focus" data-f="${k}" r="7" visibility="hidden"/>`;
+  }
+  const fmtDay = (t) => new Date(t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const data = pts.map((p) => ({
+    x: +f(X(p.t)),
+    w: hasW && p.w != null ? +f(panels[0].Y(p.w)) : null,
+    r: hasR && p.r != null ? +f(panels[panels.length - 1].Y(p.r)) : null,
+    d: fmtDay(p.t), v: sessionValueText(p, slot), n: p.note,
+  }));
+  const label = `${it.slot.name}: ${pts.length} sessions from ${fmtDay(pts[0].t)} to ${fmtDay(pts[pts.length - 1].t)}`;
+  return `
+    <div class="tr-read" aria-live="polite"><b class="tr-v"></b><span class="tr-d"></span><span class="tr-n"></span></div>
+    <svg class="tr-svg" viewBox="0 0 ${TR_W} ${H}" role="img" aria-label="${esc(label)}" data-pts="${esc(JSON.stringify(data))}">
+      ${months}${body}
+      <line class="tr-x" x1="0" y1="${panels[0].y0}" x2="0" y2="${bottom}" visibility="hidden"/>
+    </svg>`;
+}
+
+// Drag across the chart or tap a session in the list: the read-out line,
+// the hairline and the rings follow. Opens on the newest session.
+function trendBind(root) {
+  const svg = root && root.querySelector('.tr-svg');
+  if (!svg) return;
+  let pts = [];
+  try { pts = JSON.parse(svg.getAttribute('data-pts')) || []; } catch (e) { pts = []; }
+  if (!pts.length) return;
+  const read = root.querySelector('.tr-read');
+  const line = svg.querySelector('.tr-x');
+  const show = (i) => {
+    const p = pts[i];
+    line.setAttribute('x1', p.x); line.setAttribute('x2', p.x); line.setAttribute('visibility', 'visible');
+    svg.querySelectorAll('.tr-focus').forEach((c) => {
+      const yv = p[c.getAttribute('data-f')];
+      if (yv == null) { c.setAttribute('visibility', 'hidden'); return; }
+      c.setAttribute('cx', p.x); c.setAttribute('cy', yv); c.setAttribute('visibility', 'visible');
+    });
+    read.querySelector('.tr-v').textContent = p.v;
+    read.querySelector('.tr-d').textContent = p.d;
+    read.querySelector('.tr-n').textContent = p.n || '';
+    root.querySelectorAll('.tr-row').forEach((r) => r.classList.toggle('on', Number(r.getAttribute('data-i')) === i));
+  };
+  const at = (ev) => {
+    const r = svg.getBoundingClientRect();
+    const x = ((ev.clientX - r.left) / r.width) * TR_W;
+    let best = 0, bd = Infinity;
+    pts.forEach((p, i) => { const dd = Math.abs(p.x - x); if (dd < bd) { bd = dd; best = i; } });
+    show(best);
+  };
+  svg.addEventListener('pointerdown', at);
+  svg.addEventListener('pointermove', (ev) => { if (ev.pointerType === 'mouse' || ev.buttons || ev.pressure > 0) at(ev); });
+  root.querySelectorAll('.tr-row').forEach((r) => r.addEventListener('click', () => show(Number(r.getAttribute('data-i')))));
+  show(pts.length - 1);
+}
+
 function liftCardHTML(it) {
-  const spark = it.pts.length
-    ? sparkSVG(it.pts, { w: 330, h: 96, stroke: 2.5, dot: 4, goal: it.goal, cls: 'tspark' }) : '';
-  const scheme = (it.slot.target || '').split('·')[0].trim();
-  let tline;
-  if (it.mode === 'w' && it.first !== it.cur) tline = `${it.first} → <b>${esc(it.label)} ${esc(unitOf(it.slot))}</b>`;
-  else if (it.mode === 'r' && it.firstR !== it.curR) tline = `×${it.firstR} → <b>×${it.curR}</b>`;
-  else tline = `<b>${it.label ? esc(it.label) + ' ' + esc(unitOf(it.slot)) : '×' + it.curR}</b>`;
-  if (scheme) tline += ` · ${esc(scheme)}`;
-  if (it.goal != null) tline += ` · goal ${it.goal}`;
-  return `<div class="tcard">${spark}<div class="tline">${tline}</div>${liftVerdictHTML(it)}</div>`;
+  const slot = it.slot;
+  const pts = liftSessions(it.ex, slot);
+  if (!pts.length) return `<div class="tcard">${liftVerdictHTML(it)}</div>`;
+  const last = pts[pts.length - 1], first = pts[0];
+  const unit = last.unit;
+  // where it stands, and how far it has come
+  const now = last.w != null
+    ? `<b>${slot.added ? '+' : ''}${esc(String(last.w))}</b><i>${esc(unit)}</i>${last.r != null ? `<span>×${last.r}</span>` : ''}`
+    : `<b>×${last.r}</b>`;
+  const weeks = Math.max(1, Math.round((last.t - first.t) / WEEK_MS));
+  const since = fmtDate(first.t);
+  let delta;
+  if (last.w != null && first.w != null && last.w !== first.w) delta = `${last.w > first.w ? '+' : '−'}${Math.abs(last.w - first.w)} ${esc(unit)} since ${esc(since)}`;
+  else if (last.w == null && last.r != null && first.r != null && last.r !== first.r) delta = `${last.r > first.r ? '+' : '−'}${Math.abs(last.r - first.r)} reps since ${esc(since)}`;
+  else delta = `Since ${esc(since)}`;
+  const count = `${pts.length} session${pts.length === 1 ? '' : 's'}${pts.length > 1 ? ` in ${weeks} week${weeks === 1 ? '' : 's'}` : ''}`;
+  const rows = pts.map((p, i) => ({ p, i })).reverse().map(({ p, i }) => `
+      <button class="tr-row" data-i="${i}">
+        <span class="tr-row-d">${esc(new Date(p.t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))}${p.note ? '<i class="note-dot" aria-label="has a note"></i>' : ''}</span>
+        <span class="tr-row-v">${esc(sessionValueText(p, slot))}</span>
+      </button>`).join('');
+  return `
+    <div class="tcard">
+      <div class="tr-head">
+        <div class="tr-now">${now}</div>
+        <div class="tr-delta">${delta}<br>${count}</div>
+      </div>
+      ${liftVerdictHTML(it)}
+      ${trendChartHTML(it, pts)}
+      <div class="tr-list">${rows}</div>
+    </div>`;
 }
 
 // Expanded arc: the slot's rungs as a vertical rail, read top-down —
@@ -2757,10 +2909,6 @@ function viewSettings() {
       </div>
       <div class="group-head">Program</div>
       <div class="group">
-        <div class="setrow">
-          <div class="setlabel">Recal date</div>
-          <input class="setdate" type="date" data-action="recal-date" value="${esc(s.recalDate || '')}">
-        </div>
         <a class="grow-link" href="#/program"><span class="setlabel">Edit program</span>${icon('chev', 2.2)}</a>
       </div>
       ${viewSyncGroup()}
@@ -3135,7 +3283,7 @@ document.addEventListener('click', (ev) => {
   if (action === 'prog-toggle') {
     const k = t.getAttribute('data-key');
     const it = progressionData().find((x) => x.ex === k);
-    if (it) openSheet(progSheetHTML(it), { label: it.slot.name, cls: 'sheet-prog' });
+    if (it) { openSheet(progSheetHTML(it), { label: it.slot.name, cls: 'sheet-prog' }); trendBind(sheetEl); }
     return;
   }
   if (action === 'targets-toggle') {
