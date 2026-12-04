@@ -703,10 +703,9 @@ function cap(s) { s = String(s); return s.charAt(0).toUpperCase() + s.slice(1); 
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Options still under review (Dec 2026 redesign): each is a class on <html>,
-// `opt-<name>`, set by the review page or by ?opt=name,name in the address.
-// Once Tanner has picked, the losers come out and the winners lose the switch.
-const opt = (name) => document.documentElement.classList.contains('opt-' + name);
+// Options still under review (Dec 2026 redesign) are CSS only now: a class
+// `opt-<name>` on <html>, set by the review page or by ?opt=name,name in the
+// address. Left: `bare` (no panels) and `pairbar`. They come out once picked.
 
 function findDay(dayId) { return state.program.days.find((d) => d.id === dayId); }
 function findSlot(day, slotId) { return day ? day.slots.find((s) => s.id === slotId) : null; }
@@ -1373,7 +1372,7 @@ let restMotion = null;   // 'in' | 'out' | null
 let restMotionT = null;
 function playRestMotion(kind) {
   clearTimeout(restMotionT);
-  restMotion = reducedMotion() || opt('restdone-pop') ? null : kind;
+  restMotion = reducedMotion() ? null : kind;
   if (!restMotion) return;
   // When it's over, draw the dock still — this also clears out the ghosts.
   restMotionT = setTimeout(() => { restMotion = null; renderRestDock(); }, 1100);
@@ -1953,16 +1952,6 @@ function weekStripHTML(st) {
    and the page settles in under them. Tap to skip. Once per launch, from
    home only, never under reduced motion. */
 
-// Under the `no-greeting` option home is simply there: its parts rise a few
-// pixels one after another and the oak draws itself where it stands.
-function playArrival() {
-  if (reducedMotion()) return;
-  const oak = $('#app .upnext-oak');
-  if (oak) oak.classList.add('grow');
-  document.body.classList.add('arrive');
-  setTimeout(() => { document.body.classList.remove('arrive'); if (oak) oak.classList.remove('grow'); }, 1400);
-}
-
 let splashTimer = null;
 function showSplash() {
   if (reducedMotion()) return;
@@ -2097,7 +2086,7 @@ function trendChartHTML(it, pts) {
   const slot = it.slot;
   const hasW = pts.some((p) => p.w != null);
   const hasR = pts.some((p) => p.r != null);
-  const padL = 36, padR = 14;
+  const padL = 30, padR = 12;
   const m = slot.reps ? /(\d+)\s*[–—-]\s*(\d+)/.exec(slot.target || '') : null;
   const lo = m ? parseInt(m[1], 10) : null, hi = m ? parseInt(m[2], 10) : null;
   const t0 = startOfDay(pts[0].t);
@@ -2106,9 +2095,9 @@ function trendChartHTML(it, pts) {
   const f = (n) => n.toFixed(1);
 
   const panels = [];
-  if (hasW) panels.push({ key: 'w', h: 108, cap: `Load, ${pts.find((p) => p.w != null).unit}`, step: true });
-  if (hasR) panels.push({ key: 'r', h: hasW ? 60 : 108, cap: hasW ? 'Reps, lowest set' : 'Reps, lowest set', step: false });
-  let y = 18;
+  if (hasW) panels.push({ key: 'w', h: 96, step: true });
+  if (hasR) panels.push({ key: 'r', h: hasW ? 44 : 96, step: false });
+  let y = 8;
   for (const pn of panels) {
     const vals = pts.filter((p) => p[pn.key] != null).map((p) => p[pn.key]);
     let min = Math.min(...vals), max = Math.max(...vals);
@@ -2116,21 +2105,20 @@ function trendChartHTML(it, pts) {
     const ticks = min === max ? [min] : [min, max];
     if (min === max) { min -= 1; max += 1; }
     pn.y0 = y; pn.min = min; pn.max = max; pn.ticks = ticks;
-    pn.Y = (v) => pn.y0 + pn.h - ((v - min) / (max - min)) * (pn.h - 14) - 4;
-    y += pn.h + 30;
+    pn.Y = (v) => pn.y0 + pn.h - 5 - ((v - min) / (max - min)) * (pn.h - 12);
+    y += pn.h + 18;
   }
-  const bottom = y - 30;
+  const bottom = y - 18;
   const H = bottom + 22;
 
-  // months along the bottom; the first session's date at the left
-  let months = '';
-  const startLabel = new Date(t0).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  months += `<text class="tr-ax" x="${f(X(t0))}" y="${bottom + 16}">${esc(startLabel)}</text>`;
+  // one line along the bottom: the first session's date, then a tick and a name where each month starts
+  let axis = `<line class="tr-base" x1="${padL}" y1="${bottom + 4}" x2="${TR_W - padR}" y2="${bottom + 4}"/>
+    <text class="tr-ax" x="${f(X(t0))}" y="${bottom + 19}">${esc(new Date(t0).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</text>`;
   const d = new Date(t0); d.setDate(1); d.setMonth(d.getMonth() + 1);
   while (d.getTime() <= t1) {
     const x = X(d.getTime());
-    months += `<line class="tr-grid" x1="${f(x)}" y1="${panels[0].y0}" x2="${f(x)}" y2="${bottom}"/>`;
-    if (x - X(t0) > 44 && TR_W - padR - x > 16) months += `<text class="tr-ax" x="${f(x + 4)}" y="${bottom + 16}">${esc(d.toLocaleDateString(undefined, { month: 'short' }))}</text>`;
+    axis += `<line class="tr-base" x1="${f(x)}" y1="${bottom + 1}" x2="${f(x)}" y2="${bottom + 7}"/>`;
+    if (x - X(t0) > 46 && TR_W - padR - x > 14) axis += `<text class="tr-ax" x="${f(x + 4)}" y="${bottom + 19}">${esc(d.toLocaleDateString(undefined, { month: 'short' }))}</text>`;
     d.setMonth(d.getMonth() + 1);
   }
 
@@ -2138,21 +2126,17 @@ function trendChartHTML(it, pts) {
   for (const pn of panels) {
     const k = pn.key;
     const ps = pts.filter((p) => p[k] != null);
-    body += `<text class="tr-cap" x="0" y="${pn.y0 - 6}">${esc(pn.cap)}</text>`;
+    // the two ends of the scale as plain numbers at the left; one hairline only, for the top of the rep range
     for (const tv of pn.ticks) {
-      const top = k === 'r' && hi != null && tv === hi;
-      body += `<line class="tr-grid${top ? ' top' : ''}" x1="${padL}" y1="${f(pn.Y(tv))}" x2="${TR_W - padR + 8}" y2="${f(pn.Y(tv))}"/>
-        <text class="tr-ax" text-anchor="end" x="${padL - 8}" y="${f(pn.Y(tv) + 4)}">${k === 'w' && slot.added ? '+' : ''}${tv}</text>`;
+      body += `<text class="tr-ax" text-anchor="end" x="${padL - 8}" y="${f(pn.Y(tv) + 4)}">${k === 'w' && slot.added ? '+' : ''}${k === 'r' ? '×' : ''}${tv}</text>`;
+      if (k === 'r' && hi != null && tv === hi) body += `<line class="tr-grid top" x1="${padL}" y1="${f(pn.Y(tv))}" x2="${TR_W - padR}" y2="${f(pn.Y(tv))}"/>`;
     }
     let path = `M ${f(X(ps[0].t))} ${f(pn.Y(ps[0][k]))}`;
     for (let i = 1; i < ps.length; i++) path += pn.step ? ` H ${f(X(ps[i].t))} V ${f(pn.Y(ps[i][k]))}` : ` L ${f(X(ps[i].t))} ${f(pn.Y(ps[i][k]))}`;
-    const base = pn.y0 + pn.h;
-    if (pn.step && ps.length > 1) body += `<path class="tr-area" d="${path} V ${base} H ${f(X(ps[0].t))} Z"/>`;
-    body += `<line class="tr-base" x1="${padL}" y1="${base}" x2="${TR_W - padR + 8}" y2="${base}"/>`;
-    if (ps.length > 1) body += `<path class="tr-line" d="${path}"/>`;
+    if (ps.length > 1) body += `<path class="tr-line${pn.step ? '' : ' thin'}" d="${path}"/>`;
     ps.forEach((p, i) => {
       const last = i === ps.length - 1;
-      body += `<circle class="tr-dot${last ? ' end' : ''}" cx="${f(X(p.t))}" cy="${f(pn.Y(p[k]))}" r="${last ? 4.5 : 2.6}"/>`;
+      body += `<circle class="tr-dot${last ? ' end' : ''}" cx="${f(X(p.t))}" cy="${f(pn.Y(p[k]))}" r="${last ? 4.5 : 2.4}"/>`;
     });
     body += `<circle class="tr-focus" data-f="${k}" r="7" visibility="hidden"/>`;
   }
@@ -2161,14 +2145,16 @@ function trendChartHTML(it, pts) {
     x: +f(X(p.t)),
     w: hasW && p.w != null ? +f(panels[0].Y(p.w)) : null,
     r: hasR && p.r != null ? +f(panels[panels.length - 1].Y(p.r)) : null,
-    d: fmtDay(p.t), v: sessionValueText(p, slot), n: p.note,
+    d: fmtDay(p.t), n: p.note,
+    a: p.w != null ? `${slot.added ? '+' : ''}${p.w}` : p.r != null ? `×${p.sets.length ? p.sets.join(', ') : p.r}` : '',
+    u: p.w != null ? p.unit : '',
+    b: p.w != null && (p.sets.length || p.r != null) ? `× ${p.sets.length ? p.sets.join(', ') : p.r}` : '',
   }));
   const label = `${it.slot.name}: ${pts.length} sessions from ${fmtDay(pts[0].t)} to ${fmtDay(pts[pts.length - 1].t)}`;
   return `
-    <div class="tr-read" aria-live="polite"><b class="tr-v"></b><span class="tr-d"></span><span class="tr-n"></span></div>
     <svg class="tr-svg" viewBox="0 0 ${TR_W} ${H}" role="img" aria-label="${esc(label)}" data-pts="${esc(JSON.stringify(data))}">
-      ${months}${body}
-      <line class="tr-x" x1="0" y1="${panels[0].y0}" x2="0" y2="${bottom}" visibility="hidden"/>
+      ${axis}${body}
+      <line class="tr-x" x1="0" y1="${panels[0].y0}" x2="0" y2="${bottom + 4}" visibility="hidden"/>
     </svg>`;
 }
 
@@ -2182,17 +2168,21 @@ function trendBind(root) {
   if (!pts.length) return;
   const read = root.querySelector('.tr-read');
   const line = svg.querySelector('.tr-x');
+  const last = pts.length - 1;
   const show = (i) => {
     const p = pts[i];
-    line.setAttribute('x1', p.x); line.setAttribute('x2', p.x); line.setAttribute('visibility', 'visible');
+    // the hairline and rings only while looking at an earlier day; the newest is the resting state
+    line.setAttribute('x1', p.x); line.setAttribute('x2', p.x); line.setAttribute('visibility', i === last ? 'hidden' : 'visible');
     svg.querySelectorAll('.tr-focus').forEach((c) => {
       const yv = p[c.getAttribute('data-f')];
-      if (yv == null) { c.setAttribute('visibility', 'hidden'); return; }
+      if (yv == null || i === last) { c.setAttribute('visibility', 'hidden'); return; }
       c.setAttribute('cx', p.x); c.setAttribute('cy', yv); c.setAttribute('visibility', 'visible');
     });
-    read.querySelector('.tr-v').textContent = p.v;
+    read.querySelector('.tr-a').textContent = p.a;
+    read.querySelector('.tr-u').textContent = p.u;
+    read.querySelector('.tr-b').textContent = p.b;
     read.querySelector('.tr-d').textContent = p.d;
-    read.querySelector('.tr-n').textContent = p.n || '';
+    root.querySelector('.tr-n').textContent = p.n || '';
     root.querySelectorAll('.tr-row').forEach((r) => r.classList.toggle('on', Number(r.getAttribute('data-i')) === i));
   };
   const at = (ev) => {
@@ -2205,40 +2195,48 @@ function trendBind(root) {
   svg.addEventListener('pointerdown', at);
   svg.addEventListener('pointermove', (ev) => { if (ev.pointerType === 'mouse' || ev.buttons || ev.pressure > 0) at(ev); });
   root.querySelectorAll('.tr-row').forEach((r) => r.addEventListener('click', () => show(Number(r.getAttribute('data-i')))));
-  show(pts.length - 1);
+  show(last);
+}
+
+// One line under the number: act-now first (load next session, or flat),
+// otherwise how far it has come, and when the goal lands at this pace.
+function trendSummaryHTML(it, pts) {
+  if (it.motion === 'ready' || it.motion === 'holding') return liftVerdictHTML(it);
+  const first = pts[0], last = pts[pts.length - 1];
+  const weeks = Math.max(1, Math.round((last.t - first.t) / WEEK_MS));
+  const span = pts.length > 1 ? ` in ${weeks} week${weeks === 1 ? '' : 's'}` : '';
+  let line;
+  if (last.w != null && first.w != null && last.w !== first.w) line = `${last.w > first.w ? '+' : '−'}${Math.abs(last.w - first.w)} ${esc(last.unit)}${span}`;
+  else if (last.r != null && first.r != null && last.r !== first.r) line = `${last.r > first.r ? '+' : '−'}${Math.abs(last.r - first.r)} reps${span}`;
+  else line = `${pts.length} session${pts.length === 1 ? '' : 's'}${span}`;
+  if (it.goal != null && it.delta > 0 && it.cur < it.goal) {
+    const rate = it.delta / Math.max(1, it.tLast - it.tFirst);
+    const msLeft = (it.goal - it.cur) / rate;
+    if (msLeft > 0 && msLeft < 400 * 24 * 3600 * 1000) line += ` · ${it.goal} lands ~${new Date(it.tLast + msLeft).toLocaleDateString(undefined, { month: 'short' })} at this pace`;
+  } else if (it.goal != null && it.cur >= it.goal) line += ` · goal ${it.goal} met`;
+  else if (it.mode === 'r' && it.top != null) line += ` · ×${it.top} adds load`;
+  return `<div class="tnext">${line}</div>`;
 }
 
 function liftCardHTML(it) {
   const slot = it.slot;
   const pts = liftSessions(it.ex, slot);
   if (!pts.length) return `<div class="tcard">${liftVerdictHTML(it)}</div>`;
-  const last = pts[pts.length - 1], first = pts[0];
-  const unit = last.unit;
-  // where it stands, and how far it has come
-  const now = last.w != null
-    ? `<b>${slot.added ? '+' : ''}${esc(String(last.w))}</b><i>${esc(unit)}</i>${last.r != null ? `<span>×${last.r}</span>` : ''}`
-    : `<b>×${last.r}</b>`;
-  const weeks = Math.max(1, Math.round((last.t - first.t) / WEEK_MS));
-  const since = fmtDate(first.t);
-  let delta;
-  if (last.w != null && first.w != null && last.w !== first.w) delta = `${last.w > first.w ? '+' : '−'}${Math.abs(last.w - first.w)} ${esc(unit)} since ${esc(since)}`;
-  else if (last.w == null && last.r != null && first.r != null && last.r !== first.r) delta = `${last.r > first.r ? '+' : '−'}${Math.abs(last.r - first.r)} reps since ${esc(since)}`;
-  else delta = `Since ${esc(since)}`;
-  const count = `${pts.length} session${pts.length === 1 ? '' : 's'}${pts.length > 1 ? ` in ${weeks} week${weeks === 1 ? '' : 's'}` : ''}`;
   const rows = pts.map((p, i) => ({ p, i })).reverse().map(({ p, i }) => `
       <button class="tr-row" data-i="${i}">
         <span class="tr-row-d">${esc(new Date(p.t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))}${p.note ? '<i class="note-dot" aria-label="has a note"></i>' : ''}</span>
         <span class="tr-row-v">${esc(sessionValueText(p, slot))}</span>
       </button>`).join('');
+  // Three things, top to bottom: the number (it follows a finger on the
+  // chart), one line on what it means, the chart. Every session is one tap
+  // away under "All sessions", closed until asked for.
   return `
     <div class="tcard">
-      <div class="tr-head">
-        <div class="tr-now">${now}</div>
-        <div class="tr-delta">${delta}<br>${count}</div>
-      </div>
-      ${liftVerdictHTML(it)}
+      <div class="tr-read" aria-live="polite"><b class="tr-a"></b><i class="tr-u"></i><span class="tr-b"></span><span class="tr-d"></span></div>
+      ${trendSummaryHTML(it, pts)}
+      <div class="tr-n"></div>
       ${trendChartHTML(it, pts)}
-      <div class="tr-list">${rows}</div>
+      <details class="tr-all"><summary>All ${pts.length} session${pts.length === 1 ? '' : 's'}</summary><div class="tr-list">${rows}</div></details>
     </div>`;
 }
 
@@ -2683,7 +2681,7 @@ function renderRestDock() {
   // Timers <-> running clock: a short cross-fade, never a hard cut.
   // (Rest done keeps its own clap and reel.)
   const now = dockKind(dock.querySelector(':scope > :not(.rest-ghost)'));
-  if (!restMotion && !reducedMotion() && old && was !== now && (opt('restdone-pop') || (was !== 'done' && now !== 'done'))) {
+  if (!restMotion && !reducedMotion() && old && was !== now && was !== 'done' && now !== 'done') {
     const g = old.cloneNode(true);
     g.classList.add('rest-ghost', 'rest-fade');
     g.setAttribute('aria-hidden', 'true');
@@ -2776,27 +2774,6 @@ function tieSVG() {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8h13m0 0-3-3m3 3-3 3M17 16H4m0 0 3-3m-3 3 3 3"/></svg>`;
 }
 
-// The dock: the session's trail and the rest buttons. Pinned under the title;
-// under the `dock-bottom` option it floats at the foot instead, in a host of
-// its own outside the page so it stays put while the sheet moves.
-let pendingDock = '';
-function dockSlotHTML(day) {
-  const html = `
-    <div class="dock">
-      ${trailHTML(day)}
-      <div id="restdock" class="restdock${restMotion ? ' moving' : ''}">${restDockHTML()}</div>
-    </div>`;
-  if (!opt('dock-bottom')) return html;
-  pendingDock = html;
-  return '';
-}
-function setDockHost(html) {
-  let h = $('#dockhost');
-  if (!html) { if (h) h.remove(); return; }
-  if (!h) { h = document.createElement('div'); h.id = 'dockhost'; document.body.appendChild(h); }
-  h.innerHTML = html;
-}
-
 function viewDay(dayId) {
   const day = findDay(dayId);
   if (!day) { location.hash = '#/'; return ''; }
@@ -2809,7 +2786,10 @@ function viewDay(dayId) {
   return `
     ${topbar('#/', true, daySub(day), dayTitle(day))}
     ${sprintLine}
-    ${dockSlotHTML(day)}
+    <div class="dock">
+      ${trailHTML(day)}
+      <div id="restdock" class="restdock${restMotion ? ' moving' : ''}">${restDockHTML()}</div>
+    </div>
     <div class="slots">${slotsHTML(day)}</div>
     <button class="finishbtn ${allDone ? 'ready' : ''}" data-action="finish" data-day="${day.id}">Finish session</button>
     <button class="discardbtn ${a ? '' : 'off'}" data-action="discard" data-day="${day.id}">Discard session</button>`;
@@ -3139,7 +3119,6 @@ function setBackdrop(view, motion) {
 
 function render() {
   currentSlotId = null;
-  pendingDock = '';
   closeSheet(true);
   const hash = location.hash || '#/';
   const parts = hash.replace(/^#\//, '').split('/');
@@ -3168,7 +3147,6 @@ function render() {
   app.setAttribute('data-view', parts[0] || 'home');
   document.documentElement.setAttribute('data-view', parts[0] || 'home');
   app.innerHTML = html;
-  setDockHost(pendingDock);
   setBackdrop(parts[0] === 'day' && parts[1] && html ? 'day' : '', motion);
   window.scrollTo(0, 0);
   const ENTER = { in: 'sheet-in', out: 'emerge', push: 'push-in', pop: 'pop-in' };
@@ -3901,4 +3879,4 @@ if (syncOn()) syncPush();
 // sessionStorage survives the self-reload into an update, not a relaunch.
 let greeted = false;
 try { greeted = sessionStorage.getItem('sr-greeted') === '1'; sessionStorage.setItem('sr-greeted', '1'); } catch (e) {}
-if (!greeted && (location.hash || '#/') === '#/') { if (opt('no-greeting')) playArrival(); else showSplash(); }
+if (!greeted && (location.hash || '#/') === '#/') showSplash();

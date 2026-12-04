@@ -962,46 +962,48 @@ html[data-view="day"]:not(.scrolled) body::before { opacity: 0; }
   font-variant-numeric: tabular-nums; min-height: 38px;
 }
 
-/* A lift's trend, in its sheet: where it stands, the verdict, then the
-   chart and every session under it. The chart follows the app's one-signal
-   rule: sky marks, text in ink and grey, hairline grid, nothing dashed. */
-.tcard { padding: 0 0 4px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.tr-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; }
-.tr-now { display: flex; align-items: baseline; gap: 4px; font-family: var(--num); font-variant-numeric: tabular-nums; line-height: 1; }
-.tr-now b { font-weight: 600; font-size: 44px; }
-.tr-now i { font-style: normal; font-family: var(--body); font-size: var(--fs-s); color: var(--dim); margin-right: 4px; }
-.tr-now span { font-weight: 600; font-size: 26px; color: var(--dim); }
-.tr-delta { font-size: var(--fs-s); color: var(--dim); text-align: right; line-height: 1.35; font-variant-numeric: tabular-nums; }
+/* A lift's trend, in its sheet. Three things: the number (it follows a
+   finger on the chart), one line on what it means, and the chart. Sky marks,
+   text in ink and grey, no grid: two numbers at the left give the scale, one
+   hairline marks the top of the rep range, one line along the bottom carries
+   the dates. Every session is under "All sessions", closed until asked for. */
+.tcard { padding: 4px 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.tr-read { display: flex; align-items: baseline; gap: 4px; font-family: var(--num); font-variant-numeric: tabular-nums; line-height: 1; }
+.tr-a { font-weight: 600; font-size: 44px; }
+.tr-u { font-style: normal; font-family: var(--body); font-size: var(--fs-s); color: var(--dim); margin-right: 6px; }
+.tr-b { font-weight: 600; font-size: 26px; color: var(--dim); }
+.tr-d { margin-left: auto; font-family: var(--body); font-size: var(--fs-s); color: var(--dim); }
 .tnext { color: var(--dim); font-size: var(--fs-s); line-height: 1.4; margin-top: -4px; }
 .tnext.ready { color: var(--accent-ink); font-weight: 600; }
 .tnext.flag { color: var(--ink); font-weight: 600; }
-
-.tr-read {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-height: 24px;
-  padding-top: 12px; border-top: 0.5px solid var(--sep); font-variant-numeric: tabular-nums;
-}
-.tr-v { font-size: var(--fs-m); }
-.tr-d { font-size: var(--fs-s); color: var(--dim); margin-left: auto; }
-.tr-n { flex-basis: 100%; font-size: var(--fs-s); color: var(--dim); }
+.tr-n { font-size: var(--fs-s); color: var(--dim); margin-top: -6px; }
 .tr-n:empty { display: none; }
-.tr-svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; cursor: crosshair; -webkit-user-select: none; user-select: none; }
-.tr-cap, .tr-ax { font-family: var(--body); font-size: 12px; fill: var(--dim); font-variant-numeric: tabular-nums; }
-.tr-grid, .tr-base { stroke: var(--sep); stroke-width: 1; }
-.tr-grid.top { stroke: var(--accent-line); }
-.tr-area { fill: var(--accent); fill-opacity: 0.1; stroke: none; }
+.tr-svg { display: block; width: 100%; height: auto; margin-top: 8px; overflow: visible; touch-action: pan-y; cursor: crosshair; -webkit-user-select: none; user-select: none; }
+.tr-ax { font-family: var(--body); font-size: 12px; fill: var(--dim); font-variant-numeric: tabular-nums; }
+.tr-base { stroke: var(--sep); stroke-width: 1; }
+.tr-grid.top { stroke: var(--accent-line); stroke-width: 1; }
 .tr-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.tr-line.thin { stroke-width: 1.5; }
 .tr-dot { fill: var(--accent); stroke: var(--sheet-bg); stroke-width: 1.5; }
 .tr-dot.end { stroke-width: 2; }
 .tr-x { stroke: var(--line); stroke-width: 1; }
 .tr-focus { fill: none; stroke: var(--ink); stroke-width: 1.5; }
 
-.tr-list { margin: 2px calc(-1 * var(--gutter)) 0; display: grid; }
+.tr-all { margin: 0 calc(-1 * var(--gutter)); border-top: 0.5px solid var(--sep); }
+.tr-all summary {
+  list-style: none; cursor: pointer; padding: 13px var(--gutter); font-size: var(--fs-s); color: var(--dim);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.tr-all summary::-webkit-details-marker { display: none; }
+.tr-all summary::after { content: ''; width: 7px; height: 7px; border-right: 1.5px solid var(--faint); border-bottom: 1.5px solid var(--faint); transform: rotate(45deg); margin-right: 4px; }
+.tr-all[open] summary::after { transform: rotate(-135deg); }
+.tr-list { display: grid; }
 .tr-row {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%;
   padding: 9px var(--gutter); text-align: left; position: relative; font-variant-numeric: tabular-nums;
   transition: background-color var(--t-press) var(--ease);
 }
-.tr-row + .tr-row::before { content: ''; position: absolute; top: 0; left: var(--gutter); right: var(--gutter); border-top: 0.5px solid var(--sep); }
+.tr-row::before { content: ''; position: absolute; top: 0; left: var(--gutter); right: var(--gutter); border-top: 0.5px solid var(--sep); }
 .tr-row-d { font-size: var(--fs-s); color: var(--dim); }
 .tr-row-v { font-size: var(--fs-s); }
 .tr-row.on { background: var(--fill); }
@@ -1232,89 +1234,52 @@ html[data-view="day"]:not(.scrolled) body::before { opacity: 0; }
 
 .sheet-done { font-size: var(--fs-m); font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* ---------- options under review ----------
-   Each is a class on <html> (see `opt` in app.js). These are the places the
-   redesign of Damiano's Practice went a different way, drawn in this look,
-   plus two ways back to how things were. They come out once picks are in. */
-
-/* cues only in the lift's sheet: every row is one line */
-.opt-cues-sheet .slot-cue { display: none; }
-
-/* the rest dock floats at the foot, under the thumb */
-#dockhost {
-  position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 10px);
-  z-index: 7; max-width: 540px; margin: 0 auto;
-  animation: dockin var(--t-sheet) var(--sheet) both;
+/* ---------- surfaces ----------
+   Marvin's way with components, applied here. Content sits on flat panels:
+   no shadow, and in Dusk a hairline edge like his dark tiles. One thing per
+   screen floats on a soft, deep shadow like his floating card: Up next, on
+   Home. Sheets float too. Everything else is the page.
+   (`opt-bare` on <html> takes the panels and the card away again, for
+   comparing with round 2; `opt-pairbar` brings back the sky bar beside a
+   pair. Both come out once picked.) */
+:root, :root[data-theme="dark"] {
+  --panel-edge: inset 0 0 0 0.5px var(--sep);
+  --card-float: 0 22px 55px rgba(0, 0, 0, 0.34), 0 8px 22px rgba(0, 0, 0, 0.22), inset 0 0 0 0.5px var(--sep);
 }
-#dockhost .dock {
-  position: static; margin: 0; padding: 10px 12px 12px; border-radius: 22px;
-  background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28), 0 0 0 0.5px var(--line);
+:root[data-theme="light"] {
+  --panel-edge: 0 0 0 0 transparent;
+  --card-float: 0 22px 55px rgba(30, 48, 70, 0.14), 0 8px 22px rgba(30, 48, 70, 0.09);
 }
-#dockhost .dock::after { display: none; }
-#dockhost .restdock.moving { margin: -10px -12px -12px; padding: 10px 12px 12px; border-radius: 0 0 22px 22px; }
-#dockhost .restdock .rest-ghost { left: 12px; right: 12px; top: 10px; }
-#dockhost .restdock .rest-ghost.rest-fade { left: 0; right: 0; top: 0; }
-@keyframes dockin { from { transform: translateY(140%); } }
-.opt-dock-bottom #app[data-view="day"] { padding-bottom: calc(env(safe-area-inset-bottom) + 150px); }
-.opt-dock-bottom #app[data-view="day"] .slots { margin-top: 6px; }
-.opt-dock-bottom #toast { bottom: auto; top: calc(env(safe-area-inset-top) + 10px); transform: translateX(-50%) translateY(-14px) scale(0.96); }
-.opt-dock-bottom #toast.show { transform: translateX(-50%) translateY(0) scale(1); }
-
-/* Rest done arrives as one small pop, and leaves by cross-fade */
-.opt-restdone-pop .rest-done.rest-arrive {
-  animation: rd-pop 0.4s cubic-bezier(0.34, 1.28, 0.64, 1) both, restpulse 1s ease-in-out 0.4s infinite alternate;
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --panel-edge: 0 0 0 0 transparent;
+    --card-float: 0 22px 55px rgba(30, 48, 70, 0.14), 0 8px 22px rgba(30, 48, 70, 0.09);
+  }
 }
-@keyframes rd-pop { from { opacity: 0; transform: scale(0.9); } }
-
-/* one weight for words (a filled button keeps a little more) */
-.opt-one-weight :is(.greet-hi, .upnext-name, .upnext-k, .dr-name, .week-k, .wk-day.today .wk-l, .dayhead-name, .slot-name, .mname,
-  .setlabel, .progrow-name, .lrow-name, .off-k, .sheet-title b, .rrow-name, .finish-line, .ledger-title, .splash-hi, .nh-phase,
-  .lad-name, .pill, .pairtag, .pair-note, .eyebrow, .peyebrow-word, .recap-head, .editfield span, .group-head, .warmup-tag,
-  .seg.on, .setbtn, .chip-add, .chip-rung, .mnum b, .tline b, .grow-link.add) { font-weight: 400; }
-.opt-one-weight :is(.upnext-go, .finishbtn, .rest-done) { font-weight: 500; }
-
-/* no greeting screen: home rises into place and the oak draws where it stands */
-body.arrive #app > * { animation: rise 0.5s var(--ease) both; }
-body.arrive #app > :nth-child(2) { animation-delay: 0.03s; }
-body.arrive #app > :nth-child(3) { animation-delay: 0.06s; }
-body.arrive #app > :nth-child(n+4) { animation-delay: 0.09s; }
-body.arrive #app .hill-line path { stroke-dasharray: 1 2; stroke-dashoffset: 1; animation: draw 0.6s cubic-bezier(0.45, 0, 0.15, 1) 0.1s forwards; }
-
-/* the session takes the whole screen, as before: no gap, nothing behind */
-.opt-session-full #app[data-view="day"] {
-  margin-top: 0; padding-top: calc(env(safe-area-inset-top) + 6px); min-height: 100dvh; border-radius: 0; box-shadow: none;
+:root:not(.opt-bare) :is(.slotgroup, .pairmat, .homerows, .mlist, .group, .ledger-rows, .recap) {
+  background: var(--surface); border-radius: 16px; margin-left: -8px; margin-right: -8px; box-shadow: var(--panel-edge);
 }
-.opt-session-full #app.sheet-in, .opt-session-full .ghost.drop { border-radius: 18px 18px 0 0; box-shadow: var(--float); }
-.opt-session-full .ghost.drop { top: 0; }
-.opt-session-full .ghost.drop .ghost-page, .opt-session-full .ghost-page[data-view="day"] { padding-top: calc(env(safe-area-inset-top) + 6px); }
-.opt-session-full .backdrop:not(.recede) { display: none; }
-.opt-session-full html[data-view="day"] body::before, html.opt-session-full[data-view="day"] body::before { opacity: 1; }
-
-/* Up next in one raised panel, the oak standing inside it */
-.opt-home-panel .upnext {
-  background: var(--surface); border-radius: 22px; padding: 22px 20px 20px; margin-top: 30px; overflow: hidden;
-  box-shadow: 0 0 0 0.5px var(--sep);
+:root:not(.opt-bare) :is(.slots, .settings) { margin-left: 0; margin-right: 0; }
+:root:not(.opt-bare) .slots { gap: 10px; margin-top: 4px; }
+:root:not(.opt-bare) :is(.slotgroup + .pairmat, .pairmat + .slotgroup, .pairmat + .pairmat) { margin-top: 0; }
+:root:not(.opt-bare) :is(.slotgroup + .pairmat, .pairmat + .slotgroup, .pairmat + .pairmat)::after,
+:root:not(.opt-bare) .homerows::before { display: none; }
+:root:not(.opt-bare) :is(.slot, .dayrow, .mrow, .setrow, .grow-link, .progrow, .litem, .rrow, .pairtag, .recap-head) { padding-left: 14px; padding-right: 14px; }
+:root:not(.opt-bare) :is(.dayrow + .dayrow, .mrow + .mrow, .group > * + *, .progrow + .progrow, .rrow + .rrow, .litem + .litem)::before { left: 14px; right: 0; }
+:root:not(.opt-bare) .slot + .slot::before { left: 54px; right: 0; }
+:root:not(.opt-bare) .recap-head { padding-top: 12px; }
+:root:not(.opt-bare) :is(.restbtn.heavy, .restbtn.quiet, .rest-running) { background: var(--surface); box-shadow: var(--panel-edge); }
+/* a pair has its own panel now, so the bar beside it has nothing left to say */
+:root:not(.opt-bare) .pairmat::before { display: none; }
+:root.opt-pairbar:not(.opt-bare) .pairmat::before { display: block; left: 5px; }
+/* Up next: the one floating card */
+:root:not(.opt-bare) .upnext {
+  background: var(--surface); border-radius: 26px; padding: 22px 20px 20px; margin-top: 26px; overflow: hidden;
+  box-shadow: var(--card-float);
 }
-.opt-home-panel .hill { margin-top: 64px; }
-
-/* Overcast with flat panels: a middle way between the old white cards and no
-   boxes at all. Each block of rows sits on a white panel with no shadow.
-   Light theme only; Dusk is unchanged. */
-:root[data-theme="light"].opt-overcast-panels :is(.slotgroup, .pairmat, .homerows, .mlist, .group, .ledger-rows, .recap) {
-  background: var(--surface); border-radius: 14px; margin-left: -8px; margin-right: -8px;
-}
-:root[data-theme="light"].opt-overcast-panels :is(.slots, .settings) { margin-left: 0; margin-right: 0; }
-:root[data-theme="light"].opt-overcast-panels .slots { gap: 10px; }
-:root[data-theme="light"].opt-overcast-panels :is(.slotgroup + .pairmat, .pairmat + .slotgroup, .pairmat + .pairmat) { margin-top: 0; }
-:root[data-theme="light"].opt-overcast-panels :is(.slotgroup + .pairmat, .pairmat + .slotgroup, .pairmat + .pairmat)::after,
-:root[data-theme="light"].opt-overcast-panels .homerows::before { display: none; }
-:root[data-theme="light"].opt-overcast-panels :is(.slot, .dayrow, .mrow, .setrow, .grow-link, .progrow, .litem, .rrow, .pairtag, .recap-head) { padding-left: 14px; padding-right: 14px; }
-:root[data-theme="light"].opt-overcast-panels :is(.dayrow + .dayrow, .mrow + .mrow, .group > * + *, .progrow + .progrow, .rrow + .rrow, .litem + .litem)::before { left: 14px; right: 0; }
-:root[data-theme="light"].opt-overcast-panels .slot + .slot::before { left: 54px; right: 0; }
-:root[data-theme="light"].opt-overcast-panels .pairmat::before { left: 5px; }
-:root[data-theme="light"].opt-overcast-panels .recap-head { padding-top: 12px; }
-:root[data-theme="light"].opt-overcast-panels :is(.restbtn.heavy, .restbtn.quiet, .rest-running) { background: var(--surface); box-shadow: none; }
+:root:not(.opt-bare) .hill { margin-top: 58px; }
+:root:not(.opt-bare) .week { margin-top: 34px; }
+:root:not(.opt-bare) .homerows { margin-top: 22px; }
 
 /* ---------- Reduce Motion ----------
    Last in the file so nothing above outranks it: no transitions, no
