@@ -10,7 +10,7 @@
 
 const STORE_KEY = 'sr-state-v2';
 const V1_KEY = 'sr-state-v1';        // read-only: migration source, never written
-const APP_VERSION = '4.0.0';
+const APP_VERSION = '4.0.1';
 
 let state = null;
 
@@ -3113,6 +3113,99 @@ function setBackdrop(view, motion) {
   if (motion === 'in') setTimeout(() => b.classList.remove('recede'), 700);
 }
 
+// Pull the session down to close it, like a lift's sheet. Only from the top
+// of the list (scrolled further, a pull scrolls as it always did). The sheet
+// follows the finger, and home behind it comes forward by the same measure:
+// larger, brighter, its corners squaring off. Let go far enough, or with a
+// flick, and the sheet carries on down to home from right where it is, at
+// the speed the finger left it, while home finishes arriving from where the
+// pull had brought it. Let go early and both settle back. Nothing goes past
+// its mark, and nothing changes in one frame.
+let sessionPull = null;
+(function sessionPullDown() {
+  const app = $('#app');
+  let y0 = null, x0 = 0, dy = 0, on = false, last = [];
+  let back = null, span = 1, rest = null;
+  const reset = () => { y0 = null; on = false; dy = 0; last = []; };
+  // Home behind the sheet, p of the way forward: 0 is where it rests, 1 is home itself.
+  const mix = (p) => ({ y: rest.y * (1 - p), s: rest.s + (1 - rest.s) * p, o: rest.o + (1 - rest.o) * p, r: rest.r * (1 - p) });
+  const behind = (p, ms) => {
+    if (!back || !back.isConnected || !rest) return;
+    back.style.transition = ms ? ['transform', 'opacity', 'border-radius'].map((k) => `${k} ${ms}ms var(--sheet)`).join(', ') : 'none';
+    if (p <= 0) { back.style.transform = ''; back.style.opacity = ''; back.style.borderRadius = ''; return; }
+    const m = mix(Math.min(1, p));
+    back.style.transform = `translateY(${m.y.toFixed(2)}px) scale(${m.s.toFixed(4)})`;
+    back.style.opacity = m.o.toFixed(3);
+    back.style.borderRadius = m.r.toFixed(1) + 'px';
+  };
+  app.addEventListener('touchstart', (e) => {
+    if (app.getAttribute('data-view') !== 'day' || sheetEl || e.touches.length !== 1 || window.scrollY > 0) { reset(); return; }
+    app.classList.remove('settling');
+    app.style.transitionDuration = '';
+    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; on = false;
+    last = [{ y: y0, t: e.timeStamp }];
+  }, { passive: true });
+  app.addEventListener('touchmove', (e) => {
+    if (y0 == null) return;
+    const t = e.touches[0];
+    const d = t.clientY - y0;
+    if (!on) {
+      // Up, sideways, or the page has scrolled: leave the gesture alone.
+      if (d < 0 || window.scrollY > 0 || Math.abs(t.clientX - x0) > d) { if (Math.abs(d) > 6 || Math.abs(t.clientX - x0) > 6) reset(); return; }
+      // At the top a pull down would only rubber-band; hold it from the start.
+      if (e.cancelable) e.preventDefault();
+      if (d < 8) return;
+      on = true;
+      y0 = t.clientY;
+      app.classList.add('pulling');
+      // Where home rests behind the sheet, read once, so the pull starts from exactly there.
+      span = Math.max(1, window.innerHeight - app.getBoundingClientRect().top);
+      back = $('.backdrop-in'); rest = null;
+      if (back) {
+        back.parentNode.classList.remove('recede');
+        const cs = getComputedStyle(back);
+        const m = new DOMMatrixReadOnly(cs.transform === 'none' ? undefined : cs.transform);
+        rest = { y: m.f, s: m.a, o: parseFloat(cs.opacity), r: parseFloat(cs.borderTopLeftRadius) || 0 };
+      }
+    }
+    if (e.cancelable) e.preventDefault();
+    dy = Math.max(0, t.clientY - y0);
+    app.style.transform = dy ? `translateY(${dy}px)` : '';
+    behind(dy / span, 0);
+    last.push({ y: t.clientY, t: e.timeStamp });
+    if (last.length > 5) last.shift();
+  }, { passive: false });
+  const end = (e) => {
+    if (y0 == null) return;
+    const wasOn = on, d = dy, a = last[0], b = last[last.length - 1];
+    reset();
+    if (!wasOn) return;
+    app.classList.remove('pulling');
+    const v = a && b && b.t > a.t ? (b.y - a.y) / (b.t - a.t) : 0;      // px per ms, downward
+    if (e.type !== 'touchcancel' && (d > 110 || (d > 30 && v > 0.5))) {
+      // Hand the drop over from here. The sheet's curve starts 2.25 times
+      // faster than its average, so to leave at the finger's speed the drop
+      // takes 2.25 x (distance left) / speed; a slow release gets the usual
+      // time, scaled to the distance left.
+      const left = Math.max(0, span - d);
+      const usual = 200 + 240 * (left / span);
+      const ms = Math.round(v > 0.3 ? Math.min(usual, Math.max(160, (2.25 * left) / v)) : usual);
+      sessionPull = Object.assign({ d, ms }, rest ? mix(Math.min(1, d / span)) : null);
+      location.hash = '#/';
+      return;
+    }
+    // Not far enough: back up, quicker for a short pull, on the sheet's curve.
+    const ms = Math.round(Math.min(340, 200 + d * 0.5));
+    app.classList.add('settling');
+    app.style.transitionDuration = ms + 'ms';
+    app.style.transform = '';
+    behind(0, ms);
+    setTimeout(() => { app.classList.remove('settling'); app.style.transitionDuration = ''; if (back) back.style.transition = ''; }, ms + 40);
+  };
+  app.addEventListener('touchend', end);
+  app.addEventListener('touchcancel', end);
+})();
+
 function render() {
   currentSlotId = null;
   closeSheet(true);
@@ -3125,7 +3218,14 @@ function render() {
   lastDepth = depth;
   const appEl = $('#app');
   const GHOST = { out: 'drop', push: 'behind', pop: 'away' };
-  if (motion && GHOST[motion] && appEl.innerHTML) makeGhost(appEl, GHOST[motion]);
+  const ghost = motion && GHOST[motion] && appEl.innerHTML ? makeGhost(appEl, GHOST[motion]) : null;
+  // A session pulled down drops on from where the finger let go, at its speed.
+  const pulled = motion === 'out' ? sessionPull : null;
+  sessionPull = null;
+  if (ghost && pulled) { ghost.style.transform = `translateY(${pulled.d}px)`; ghost.style.animationDuration = pulled.ms + 'ms'; }
+  appEl.classList.remove('pulling', 'settling');
+  appEl.style.transform = '';
+  appEl.style.transitionDuration = '';
   if ((parts[0] === 'day' || parts[0] === 'finish') && parts[1]) resumeDraft(parts[1]);
   if (view !== 'nohangs') nhLeave();
   let html = '';
@@ -3149,9 +3249,20 @@ function render() {
   app.classList.remove('sheet-in', 'emerge', 'push-in', 'pop-in');
   updateDock();
   if (motion) {
+    // After a pull, home finishes arriving from where the pull had brought it, in the same time as the drop.
+    const EM = ['--em-y', '--em-s', '--em-o'];
+    if (pulled && pulled.s != null) {
+      app.style.setProperty('--em-y', pulled.y.toFixed(2) + 'px');
+      app.style.setProperty('--em-s', pulled.s.toFixed(4));
+      app.style.setProperty('--em-o', pulled.o.toFixed(3));
+      app.style.animationDuration = pulled.ms + 'ms';
+    }
     app.getBoundingClientRect();
     app.classList.add(ENTER[motion]);
-    setTimeout(() => app.classList.remove(ENTER[motion]), 700);
+    setTimeout(() => {
+      app.classList.remove(ENTER[motion]);
+      if (pulled) { EM.forEach((k) => app.style.removeProperty(k)); app.style.animationDuration = ''; }
+    }, 700);
   }
 }
 

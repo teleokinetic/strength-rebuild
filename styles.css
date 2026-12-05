@@ -396,6 +396,12 @@ body.settle-in #app .hill-line path { stroke-dasharray: 1 2; stroke-dashoffset: 
   border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   box-shadow: var(--float);
 }
+/* Pulled down from the top of the list, the sheet follows the finger and
+   home behind it comes forward by the same measure (app.js sets both, frame
+   by frame). Let go early and it settles back on the sheet's own curve, in a
+   time app.js scales to how far it was pulled. */
+#app[data-view="day"].pulling { transition: none; will-change: transform; }
+#app[data-view="day"].settling { transition: transform var(--t-fold-close) var(--sheet); }
 .backdrop { position: fixed; inset: 0; z-index: 1; background: #000; overflow: hidden; pointer-events: none; }
 .backdrop-in {
   position: absolute; inset: 0; background: var(--bg); overflow: hidden;
@@ -1150,8 +1156,9 @@ html[data-view="day"]:not(.scrolled) body::before { opacity: 0; }
 #app.emerge { animation: emerge var(--t-push) var(--sheet) both; transform-origin: 50% 0; }
 @keyframes sheetin { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes drop { to { transform: translateY(100%); } }
+/* (--em-*: after a pull-down, home starts from where the pull had already brought it.) */
 @keyframes emerge {
-  from { transform: translateY(calc(var(--sheet-top) - 12px)) scale(0.93); opacity: var(--behind); }
+  from { transform: translateY(var(--em-y, calc(var(--sheet-top) - 12px))) scale(var(--em-s, 0.93)); opacity: var(--em-o, var(--behind)); }
   to { transform: none; opacity: 1; }
 }
 
