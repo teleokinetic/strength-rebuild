@@ -50,7 +50,7 @@
 // v3.91 (11/28): cue lines tidied — one short line each, · between points.
 
 const SEED_PROGRAM = {
-  specVersion: '3.91',
+  specVersion: '3.92',
   days: [
     {
       id: 'dayC',
@@ -165,9 +165,9 @@ const SEED_PROGRAM = {
           ],
         },
         {
-          id: 'b14', name: 'B-stance DB RDL, contralateral', target: '3×6–10 /side · RIR 2',
+          id: 'b14', name: 'B-stance DB RDL', target: '3×6–10 /side · RIR 2',
           track: true, reps: true, rest: 'normal', short: 'the RDL',
-          cue: '~80–85% on the front foot · DB in the opposite hand · hips square',
+          cue: '~80–85% on the front foot · hips square',
         },
         {
           id: 'b4', name: 'Weighted pull-up', target: '3×5–8 · RIR 2',

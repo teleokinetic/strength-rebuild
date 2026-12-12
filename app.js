@@ -10,7 +10,7 @@
 
 const STORE_KEY = 'sr-state-v2';
 const V1_KEY = 'sr-state-v1';        // read-only: migration source, never written
-const APP_VERSION = '4.0.1';
+const APP_VERSION = '4.0.2';
 
 let state = null;
 
@@ -131,7 +131,7 @@ function patchProgram() {
   const p = state.program;
   if (!p) return;
   const v = parseFloat(p.specVersion) || 0;
-  if (v >= 3.91) return;
+  if (v >= 3.92) return;
 
   // 0.4: Bulgarian split squat becomes Stork squat; both days open
   // with a no-weight Prep slot (wrist prep + passive/active hangs).
@@ -629,7 +629,25 @@ function patchProgram() {
     }
   }
 
-  p.specVersion = '3.91';
+  // 3.92: the B-stance RDL drops "contralateral" (his 12/12 call — he's
+  // been doing the plain version all along). Its log entries are relabelled
+  // (old name kept under `was`) so prefill, Progression and the Gym Log read
+  // straight through. Name and cue change only if still as shipped.
+  if (v < 3.92) {
+    const FROM = 'b-stance-db-rdl-contralateral', TO = 'B-stance DB RDL';
+    for (const d of p.days) for (const s of d.slots) {
+      if (slug(s.name) !== FROM) continue;
+      s.name = TO;
+      if (s.cue === '~80–85% on the front foot · DB in the opposite hand · hips square') {
+        s.cue = '~80–85% on the front foot · hips square';
+      }
+    }
+    for (const sess of state.sessions) for (const e of sess.entries || []) {
+      if (e && e.exerciseId === FROM) { e.was = e.name; e.exerciseId = slug(TO); e.name = TO; }
+    }
+  }
+
+  p.specVersion = '3.92';
   save();
 }
 
