@@ -1146,7 +1146,7 @@ html[data-view="day"]:not(.scrolled) body::before { opacity: 0; }
   padding: calc(env(safe-area-inset-top) + 6px) var(--gutter) 0;
 }
 .ghost-page[data-view="day"] { padding-top: calc(var(--sheet-top) + 4px); }
-.ghost .dock { position: static; }
+.ghost .dock { position: relative; top: auto; }   /* app.js holds it where it was pinned */
 .ghost.drop {
   z-index: 8; top: var(--sheet-top); border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   box-shadow: var(--float); animation: drop var(--t-leave) var(--sheet) both;
@@ -1283,6 +1283,96 @@ html[data-view="day"]:not(.scrolled) body::before { opacity: 0; }
 .hill { margin-top: 58px; }
 .week { margin-top: 34px; }
 .homerows { margin-top: 22px; }
+
+/* ---------- phone on its side ----------
+   Wide and short, so what stacks upright sits side by side: the thing to do
+   on the left, the list on the right. The same rules dress the still copies
+   (.ghost-page), so moves between pages match. Pages that are only a list
+   (Settings, Program, Off-days, Progression) keep their one column. */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --side: max(20px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); --sheet-top: 10px; }
+
+  /* Home: Up next beside the week and the rows. */
+  :is(#app, .ghost-page)[data-view="home"] {
+    max-width: 960px; padding: 8px var(--side) calc(env(safe-area-inset-bottom, 0px) + 8px);
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px;
+    grid-template-rows: auto auto 1fr; align-items: start;
+  }
+  [data-view="home"] > .topbar { grid-area: 1 / 1; padding-top: 4px; }
+  [data-view="home"] > .upnext { grid-area: 2 / 1 / 4 / 2; margin-top: 8px; padding: 18px 20px; }
+  [data-view="home"] > .week { grid-area: 1 / 2 / 3 / 3; margin-top: 6px; }
+  [data-view="home"] > .homerows { grid-area: 2 / 2 / 4 / 3; margin-top: 40px; }
+  [data-view="home"] .week-head { margin-bottom: 8px; }
+  [data-view="home"] .wk-day { gap: 6px; }
+  [data-view="home"] .dayrow { min-height: 46px; padding-top: 6px; padding-bottom: 6px; }
+  [data-view="home"] .upnext-name { font-size: 36px; }
+  [data-view="home"] .hill { margin-top: 48px; }
+
+  /* Session: the title, the trail and the timers hold still on the left
+     while the lifts scroll on the right. */
+  :is(#app, .ghost-page)[data-view="day"] {
+    max-width: none; margin-left: 0; margin-right: 0;
+    padding: 0 var(--side) calc(env(safe-area-inset-bottom, 0px) + 24px);
+    display: grid; grid-template-columns: minmax(230px, 0.62fr) minmax(0, 1fr); column-gap: 28px;
+    align-content: start; align-items: start;
+  }
+  [data-view="day"] > * { grid-column: 2; }
+  [data-view="day"] > .sheetbar { grid-column: 1; grid-row: 1 / span 5; position: sticky; top: 6px; margin: 6px 0 0; }
+  .sheetbar .dayhead-name { font-size: 22px; }
+  [data-view="day"] > .dock {
+    grid-column: 1; grid-row: 1 / span 5; position: sticky; top: 62px; margin: 62px 0 0; padding: 8px 0 0;
+    background: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  [data-view="day"] > .dock::after { display: none; }
+  .ghost [data-view="day"] > :is(.sheetbar, .dock) { position: relative; top: auto; }
+  [data-view="day"] > :is(.slots, .dayhead-off) { margin-top: 12px; }
+  [data-view="day"] > .dayhead-off + .dock + .slots { margin-top: 0; }
+  [data-view="day"] > .finishbtn { margin-top: 18px; }
+  .restdock.moving { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
+  .restdock .rest-ghost { left: 0; right: 0; }
+
+  /* Save: the words, the note and Save beside what will save. */
+  :is(#app, .ghost-page)[data-view="finish"] { max-width: 960px; padding-left: var(--side); padding-right: var(--side); }
+  .finish-wrap { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); column-gap: 28px; gap: 10px 28px; align-items: start; grid-template-rows: auto auto auto 1fr; }
+  .finish-wrap > * { grid-column: 1; }
+  .finish-wrap > .recap { grid-column: 2; grid-row: 1 / span 4; }
+  .finish-wrap .oakwrap { margin: 0 auto 6px; }
+  .finish-wrap .oakwrap .oak { width: 56px; height: 73px; }
+  .finish-wrap #finishnote { height: 66px; }
+  .finish-wrap .discardbtn { margin-top: 0; }
+
+  /* A lift's sheet: what to know on the left, what to press on the right. */
+  .sheet { max-width: min(820px, calc(100vw - 2 * var(--side) + 40px)); max-height: calc(100dvh - 12px); }
+  .sheet-body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
+  .sheet-lift .sheet-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; gap: 12px 28px; align-items: start; }
+  .sheet-lift .sheet-body > * { grid-column: 1; }
+  .sheet-lift .sheet-head { grid-column: 1 / -1; }
+  .sheet-lift .chip-edit { grid-column: 2; grid-row: 2 / span 6; }
+  .sheet-lift .sheet-go { grid-column: 2; grid-row: 2 / span 6; margin-top: 0; }
+  .sheet-lift .chip-edit:has(.edit-row) ~ .sheet-go { margin-top: 74px; }
+  .sheet-lift .chip-edit:has(.edit-row + .edit-row) ~ .sheet-go { margin-top: 144px; }
+
+  /* A lift's trend: the number and what it means beside its chart. */
+  .sheet-prog .tcard { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 28px; grid-template-rows: auto auto auto 1fr; align-items: start; }
+  .tcard > * { grid-column: 1; }
+  .tcard > .tr-svg { grid-column: 2; grid-row: 1 / span 4; margin-top: 0; }
+  .tcard > .tr-read { flex-wrap: wrap; }
+  .tcard > .tr-read .tr-d { flex-basis: 100%; margin: 6px 0 4px; }
+  .tcard > .tr-all { margin: 0 0 0 calc(-1 * var(--gutter)); }
+
+  /* No-hangs: the ring beside its buttons, all on screen. */
+  :is(#app, .ghost-page)[data-view="nohangs"] { max-width: 760px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); }
+  .nh { grid-template-columns: auto minmax(0, 1fr); column-gap: 40px; margin-top: 0; gap: 14px 40px; align-content: center; grid-template-rows: 1fr auto auto 1fr; }
+  .nh-stage { grid-area: 1 / 1 / 5 / 2; width: min(calc(100dvh - 100px), 320px); }
+  .nh-cue { grid-area: 1 / 2; align-self: end; }
+  .nh-ctl { grid-area: 2 / 2; }
+  .nh-sound { grid-area: 3 / 2; }
+  .nh-time { font-size: 84px; }
+}
+/* The smallest phones: the day's name gets the room its letter had. */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 700px) {
+  .sheetbar .top-r { display: none; }
+}
 
 /* ---------- Reduce Motion ----------
    Last in the file so nothing above outranks it: no transitions, no

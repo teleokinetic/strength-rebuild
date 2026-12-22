@@ -70,6 +70,15 @@
 .tut-cap b { color: #EEF2F6; font-weight: 600; }
 .tut-grab { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); width: 36px; height: 4px; margin-left: -18px; border-radius: 4px; background: rgba(200,215,230,.22); }
 
+/* Phone on its side: the words beside the figure, clear of the camera. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .tut-head { padding: 12px calc(env(safe-area-inset-right, 0px) + 20px) 0 calc(env(safe-area-inset-left, 0px) + 20px); }
+  .tut-tabs { padding: 4px calc(env(safe-area-inset-right, 0px) + 20px) 0 calc(env(safe-area-inset-left, 0px) + 20px); }
+  .tut-page { flex-direction: row; align-items: center; }
+  .tut-stage { align-self: stretch; }
+  .tut-cap { flex: none; width: 280px; min-height: 0; padding: 0 calc(env(safe-area-inset-right, 0px) + 20px) 20px 12px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tut-bar { transition: none; }
 }
