@@ -10,7 +10,7 @@
 
 const STORE_KEY = 'sr-state-v2';
 const V1_KEY = 'sr-state-v1';        // read-only: migration source, never written
-const APP_VERSION = '4.0.2';
+const APP_VERSION = '4.1.0';
 
 let state = null;
 
@@ -1183,6 +1183,22 @@ function effectiveWeight(dayId, slot) {
   return lastWeightFor(slug(slot.name));
 }
 
+// When a session really happened, read off its ring taps (a.taps). A gap of
+// four hours or more starts a new stretch, and the last stretch is the
+// workout: peeking at a day the night before no longer starts its clock, and
+// a session left unsaved keeps the day it was trained, not the day of Save.
+const LULL_MS = 4 * 3600 * 1000;
+function sessionSpan(a) {
+  const now = Date.now();
+  if (!a) return { start: now, end: now };
+  const taps = Array.isArray(a.taps) && a.taps.length ? a.taps : null;
+  const last = taps ? taps[taps.length - 1] : (a.lastActivityAt || a.startedAt);
+  let start = last;
+  if (taps) for (let i = taps.length - 2; i >= 0 && start - taps[i] < LULL_MS; i--) start = taps[i];
+  if (a.startedAt <= start && start - a.startedAt < LULL_MS) start = a.startedAt;
+  return { start, end: now - last < LULL_MS ? now : last };
+}
+
 // Build and push the session record for a day's active entries, then clear
 // the active session. Navigation, rest, save, and toasts stay with callers.
 function recordSession(dayId, note) {
@@ -1216,11 +1232,16 @@ function recordSession(dayId, note) {
       entries.push(entry);
     }
   }
-  state.sessions.push({
+  const span = sessionSpan(a);
+  // The log runs oldest to newest (prefill reads it from the end), so a
+  // session saved late goes in at its own date.
+  let at = state.sessions.length;
+  while (at > 0 && sessionTs(state.sessions[at - 1]) > span.end) at--;
+  state.sessions.splice(at, 0, {
     id: uid(), v: 2,
     dayId: day.id, dayName: `${day.name} — ${day.subtitle}`,
-    startedAt: a ? a.startedAt : Date.now(),
-    endedAt: Date.now(),
+    startedAt: span.start,
+    endedAt: span.end,
     note: (note || '').trim(),
     entries,
   });
@@ -1288,7 +1309,7 @@ function finishSession(dayId, note) {
   recordSession(dayId, note);
   restCancel();
   save();
-  location.hash = '#/';
+  location.replace('#/');   // not a new page: a back-swipe can't return to Save and log it twice
   toast('Session saved');
   syncPush();
 }
@@ -1300,7 +1321,7 @@ function discardSession(dayId) {
   if (state.drafts) delete state.drafts[dayId];
   restCancel();
   save();
-  location.hash = '#/';
+  location.replace('#/');
   toast('Session discarded');
 }
 
@@ -1330,31 +1351,65 @@ function buzz() {
   try { if (navigator.vibrate) navigator.vibrate([220, 120, 220, 120, 320]); } catch (e) {}
 }
 
-/* ---- screen wake lock (nice-to-have) ---- */
+/* ---- screen wake lock (nice-to-have) ----
+   One hold, kept while a rest or the no-hang timer runs. iOS drops it
+   whenever the app is left, so it's asked for again on the way back. */
 let wakeLock = null;
-async function requestWakeLock() {
+let wakeAsking = false;
+async function keepAwake() {
+  const want = () => rest.running || nh.started;
+  if (!want()) {
+    const l = wakeLock;
+    wakeLock = null;
+    try { if (l) await l.release(); } catch (e) {}
+    return;
+  }
+  if (wakeLock || wakeAsking || document.hidden || !('wakeLock' in navigator)) return;
+  wakeAsking = true;
   try {
-    if (!('wakeLock' in navigator)) return;
-    wakeLock = await navigator.wakeLock.request('screen');
-    wakeLock.addEventListener('release', () => { wakeLock = null; });
-  } catch (e) { wakeLock = null; }
+    const l = await navigator.wakeLock.request('screen');
+    wakeLock = l;
+    l.addEventListener('release', () => { if (wakeLock === l) wakeLock = null; });
+  } catch (e) { /* refused: the screen sleeps as usual */ }
+  wakeAsking = false;
+  if (!want()) keepAwake();   // stopped while asking
 }
-function releaseWakeLock() {
-  try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {}
-}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
 
 /* ---- rest control ---- */
 
-function restStart(tier, label, forSlot) {
+// The running rest is kept on the phone, so it carries on if iOS drops the
+// app from memory while he's away from it.
+const REST_STORE = 'sr-rest';
+function restKeep() {
+  try {
+    if (rest.running) localStorage.setItem(REST_STORE, JSON.stringify({ endsAt: rest.endsAt, total: rest.total, tier: rest.tier, label: rest.label }));
+    else localStorage.removeItem(REST_STORE);
+  } catch (e) {}
+}
+function restRecall() {
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem(REST_STORE) || 'null'); } catch (e) {}
+  if (r && r.total > 0 && r.endsAt > Date.now() && r.endsAt - Date.now() <= r.total * 1000) {
+    Object.assign(rest, { running: true, done: false, endsAt: r.endsAt, total: r.total, tier: r.tier, label: r.label });
+    keepAwake();
+    startRestTick();
+  } else restKeep();
+}
+
+// secs: an exact length (Restart runs the same rest again, whatever lift
+// has been looked at since).
+function restStart(tier, label, forSlot, secs) {
   stopRestMotion();
-  const sec = tier === 'heavy' ? state.settings.restHeavy : normalRestSec(forSlot);
+  const sec = secs || (tier === 'heavy' ? state.settings.restHeavy : normalRestSec(forSlot));
   rest.running = true;
   rest.done = false;
   rest.tier = tier;
   rest.label = label || null;
   rest.total = sec;
   rest.endsAt = Date.now() + sec * 1000;
-  requestWakeLock();
+  restKeep();
+  keepAwake();
   startRestTick();
   renderRestDock();
 }
@@ -1363,7 +1418,8 @@ function restCancel() {
   stopRestMotion();
   rest.running = false;
   rest.done = false;
-  releaseWakeLock();
+  restKeep();
+  keepAwake();
   stopRestTick();
   renderRestDock();
 }
@@ -1371,8 +1427,9 @@ function restCancel() {
 function restFinish() {
   rest.running = false;
   rest.done = true;
+  restKeep();
   buzz();
-  releaseWakeLock();
+  keepAwake();
   stopRestTick();
   playRestMotion('in');
   renderRestDock();
@@ -1655,7 +1712,7 @@ function nhPaint() {
 function nhStart() {
   nhAudioInit();
   Object.assign(nh, { started: true, startedAt: Date.now(), pausedAt: 0, pausedMs: 0, phase: 'ready', sec: -1 });
-  requestWakeLock();
+  keepAwake();
   clearInterval(nh.tick);
   nh.tick = setInterval(nhPaint, 100);
   nhPaint();
@@ -1678,9 +1735,11 @@ function nhFinish(pulls) {
   if (!nh.started) return;
   clearInterval(nh.tick); nh.tick = null;
   nh.started = false;
-  releaseWakeLock();
+  keepAwake();
   if (pulls > 0) {
-    logOff({ kind: 'nohangs', pulls });
+    // Finished behind a locked screen: log when it ended, not when he looked.
+    const ran = (NH.lead + (NH.pulls - 1) * (NH.on + NH.off) + NH.on) * 1000;
+    logOff({ kind: 'nohangs', pulls, at: Math.min(Date.now(), nh.startedAt + nh.pausedMs + ran) });
     toast(pulls >= NH.pulls ? 'No-hangs logged' : `No-hangs logged · ${pulls} of ${NH.pulls}`);
   }
   // Leave the finished face up; Done goes home.
@@ -2043,7 +2102,7 @@ function liftVerdictHTML(it) {
     return `<div class="tnext flag">Flat ${it.streak} sessions — ${reset}</div>`;
   }
   if (it.mode === 'r') {
-    const trigger = it.top != null ? ` · ×${it.top} triggers the load` : '';
+    const trigger = it.top != null && !it.slot.bw ? ` · ×${it.top} triggers the load` : '';
     return `<div class="tnext">Building reps ×${it.firstR} → ×${it.curR}${trigger}</div>`;
   }
   if (it.delta > 0) {
@@ -2228,7 +2287,7 @@ function trendSummaryHTML(it, pts) {
     const msLeft = (it.goal - it.cur) / rate;
     if (msLeft > 0 && msLeft < 400 * 24 * 3600 * 1000) line += ` · ${it.goal} lands ~${new Date(it.tLast + msLeft).toLocaleDateString(undefined, { month: 'short' })} at this pace`;
   } else if (it.goal != null && it.cur >= it.goal) line += ` · goal ${it.goal} met`;
-  else if (it.mode === 'r' && it.top != null) line += ` · ×${it.top} adds load`;
+  else if (it.mode === 'r' && it.top != null && !it.slot.bw) line += ` · ×${it.top} adds load`;
   return `<div class="tnext">${line}</div>`;
 }
 
@@ -2816,13 +2875,12 @@ function viewFinish(dayId) {
   const day = findDay(dayId);
   if (!day) { location.hash = '#/'; return ''; }
   const a = state.active && state.active.dayId === dayId ? state.active : null;
-  const mins = a ? Math.max(1, Math.round((Date.now() - a.startedAt) / 60000)) : 0;
+  const span = sessionSpan(a);
+  const mins = a ? Math.max(1, Math.round((span.end - span.start) / 60000)) : 0;
   // Ring count joins the headline only once rings were used — an ignored
   // trail must never read "0 of 9" at the finish.
   let doneCt = 0;
-  if (a) for (const slot of day.slots) {
-    if (a.entries[slot.id] && a.entries[slot.id].done) doneCt++;
-  }
+  if (a) for (const slot of requiredSlots(day)) if (isDone(a, slot)) doneCt++;
   const rows = [];
   const extras = [];
   for (const slot of day.slots) {
@@ -2848,8 +2906,12 @@ function viewFinish(dayId) {
     }
   }
   const meta = [dayTitle(day)];
-  if (doneCt) meta.push(`${Math.min(doneCt, requiredSlots(day).length)} of ${requiredSlots(day).length} done`);
+  if (doneCt) meta.push(`${doneCt} of ${requiredSlots(day).length} done`);
   if (mins) meta.push(`${mins} min`);
+  // Saving late: say which day it goes under.
+  if (startOfDay(span.end) !== startOfDay(Date.now())) {
+    meta.push(new Date(span.end).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }));
+  }
   // The oak draws itself on the way in: ground, trunk and limbs, crown.
   return `
     ${topbar('#/day/' + dayId)}
@@ -2864,7 +2926,7 @@ function viewFinish(dayId) {
         ${rows.join('')}
         ${extras.length ? `<div class="recap-extra">${esc(extras.join(' · '))}</div>` : ''}
       </div>
-      <textarea id="finishnote" rows="3" placeholder="Session note (optional)"></textarea>
+      <textarea id="finishnote" rows="3" data-action="finishnote" data-day="${day.id}" placeholder="Session note (optional)">${esc((a && a.note) || '')}</textarea>
       <button class="finishbtn solid" data-action="finish-save" data-day="${day.id}">Save session</button>
       <button class="discardbtn ${a ? '' : 'off'}" data-action="discard" data-day="${day.id}">Discard session</button>
     </div>`;
@@ -3017,6 +3079,9 @@ function navMotion(from, to, fromDepth, toDepth) {
   return null;
 }
 function makeGhost(app, cls) {
+  // Bars pinned to the top (the timers) stay pinned in the copy.
+  const PINNED = '.dock, .sheetbar';
+  const pins = window.scrollY > 0 ? [...app.querySelectorAll(PINNED)].map((n) => n.getBoundingClientRect().top) : [];
   const g = document.createElement('div');
   g.className = 'ghost ' + cls;
   g.setAttribute('aria-hidden', 'true');
@@ -3026,6 +3091,10 @@ function makeGhost(app, cls) {
   g.querySelectorAll('.fresh').forEach((n) => n.classList.remove('fresh'));
   g.querySelectorAll('.halo, .splash').forEach((n) => n.remove());
   document.body.appendChild(g);
+  g.querySelectorAll(PINNED).forEach((n, i) => {
+    const d = pins[i] == null ? 0 : pins[i] - n.getBoundingClientRect().top;
+    if (Math.abs(d) > 0.5) n.style.transform = `translateY(${d.toFixed(1)}px)`;
+  });
   setTimeout(() => g.remove(), 700);
   return g;
 }
@@ -3104,7 +3173,7 @@ function sheetFit() {
   const p = sheetEl.querySelector('.sheet');
   if (!p) return;
   p.style.bottom = kb > 1 ? kb + 'px' : '';
-  p.style.maxHeight = kb > 1 ? Math.max(220, vv.height - 12) + 'px' : '';
+  p.style.maxHeight = kb > 1 ? Math.max(120, vv.height - 12) + 'px' : '';
 }
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', sheetFit);
@@ -3224,8 +3293,10 @@ let sessionPull = null;
   app.addEventListener('touchcancel', end);
 })();
 
+let motionT = null;
 function render() {
   currentSlotId = null;
+  paintedFor = dayPart();
   closeSheet(true);
   const hash = location.hash || '#/';
   const parts = hash.replace(/^#\//, '').split('/');
@@ -3265,6 +3336,10 @@ function render() {
   window.scrollTo(0, 0);
   const ENTER = { in: 'sheet-in', out: 'emerge', push: 'push-in', pop: 'pop-in' };
   app.classList.remove('sheet-in', 'emerge', 'push-in', 'pop-in');
+  // The last move's clean-up must not cut this one short.
+  clearTimeout(motionT);
+  ['--em-y', '--em-s', '--em-o'].forEach((k) => app.style.removeProperty(k));
+  app.style.animationDuration = '';
   updateDock();
   if (motion) {
     // After a pull, home finishes arriving from where the pull had brought it, in the same time as the drop.
@@ -3277,7 +3352,7 @@ function render() {
     }
     app.getBoundingClientRect();
     app.classList.add(ENTER[motion]);
-    setTimeout(() => {
+    motionT = setTimeout(() => {
       app.classList.remove(ENTER[motion]);
       if (pulled) { EM.forEach((k) => app.style.removeProperty(k)); app.style.animationDuration = ''; }
     }, 700);
@@ -3285,6 +3360,28 @@ function render() {
 }
 
 window.addEventListener('hashchange', render);
+
+// The same page drawn again: it stays where it was scrolled, and anything
+// typed but not saved stays typed.
+function redraw() {
+  const y = window.scrollY;
+  const typed = [...document.querySelectorAll('#app input[id], #app textarea[id]')].map((n) => [n.id, n.value]);
+  render();
+  for (const [id, v] of typed) { const n = document.getElementById(id); if (n) n.value = v; }
+  window.scrollTo(0, y);
+}
+
+// iOS resumes the app as it was left, so home could still say yesterday.
+// Coming back on a new day, or a new part of one, home and Off-days redraw.
+let paintedFor = '';
+const dayPart = () => startOfDay(Date.now()) + greeting();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || paintedFor === dayPart() || $('.splash')) return;
+  if (!/^(home|offday)$/.test($('#app').getAttribute('data-view') || '')) return;
+  const f = document.activeElement;
+  if (f && f.matches('input, textarea')) return;
+  redraw();
+});
 
 // The dock's edge fade shows only while it's pinned under the top.
 let dockRaf = 0;
@@ -3297,12 +3394,27 @@ function updateDock() {
   const pin = parseFloat(getComputedStyle(d).top) || 0;
   d.classList.toggle('stuck', window.scrollY > 0 && d.getBoundingClientRect().top <= pin + 0.5);
 }
-window.addEventListener('scroll', () => { if (!dockRaf) dockRaf = requestAnimationFrame(updateDock); }, { passive: true });
+const dockSoon = () => { if (!dockRaf) dockRaf = requestAnimationFrame(updateDock); };
+window.addEventListener('scroll', dockSoon, { passive: true });
+window.addEventListener('resize', dockSoon);   // the phone was turned
 
 /* ============================== actions ============================== */
 
-let pendingErase = false;
-let pendingDiscard = false;
+// Tap-again-to-confirm. The arming lives on the button itself, so a fresh
+// copy of it (another screen, a redraw) always asks again.
+function confirmTap(t, ask, cls) {
+  if (t.dataset.armed) return true;
+  const was = t.textContent;
+  t.dataset.armed = '1';
+  t.textContent = ask;
+  if (cls) t.classList.add(cls);
+  setTimeout(() => {
+    delete t.dataset.armed;
+    t.textContent = was;
+    if (cls) t.classList.remove(cls);
+  }, 3500);
+  return false;
+}
 
 // The lift's sheet is the one editor; logging a set folds it away.
 function closeDrawers() { closeSheet(); }
@@ -3329,7 +3441,7 @@ document.addEventListener('click', (ev) => {
   const dayId = currentDayId();
 
   if (action === 'rest') { restStart(t.getAttribute('data-tier'), null); return; }
-  if (action === 'rest-restart') { restStart(rest.tier || 'normal', rest.label); return; }
+  if (action === 'rest-restart') { restStart(rest.tier || 'normal', rest.label, null, rest.total); return; }
   if (action === 'rest-cancel') { restCancel(); return; }
 
   // off-days
@@ -3355,7 +3467,8 @@ document.addEventListener('click', (ev) => {
     if (!(n > 0)) { toast('How many runs?'); return; }
     logOff({ kind: 'sprints', sprints: Math.min(n, 30), note: ($('#sprnote').value || '').trim() });
     toast('Sprints logged');
-    render();
+    $('#sprnote').value = '';
+    redraw();
     return;
   }
   if (action === 'off-del') {
@@ -3371,7 +3484,7 @@ document.addEventListener('click', (ev) => {
     state.offdays = offdays().filter((x) => x.id !== id);
     save();
     syncPush();
-    render();
+    redraw();
     return;
   }
   if (action === 'rest-ack') { restAck(); return; }
@@ -3392,9 +3505,7 @@ document.addEventListener('click', (ev) => {
   if (action === 'targets-toggle') {
     state.settings.targetsOpen = !state.settings.targetsOpen;
     save();
-    const y = window.scrollY;
-    render();
-    window.scrollTo(0, y);
+    redraw();
     return;
   }
   if (action === 'expand') {
@@ -3451,6 +3562,7 @@ document.addEventListener('click', (ev) => {
     // in the log — Finish works fine if rings go untouched. Delete on clear
     // so exports don't carry done:false keys around.
     const total = setTarget(slot);
+    const tapped = () => { (state.active.taps = state.active.taps || []).push(Date.now()); };
     if (total) {
       // Counting ring: each tap banks one set and starts that exercise's
       // rest; the tap that fills the ring is the old check. Tapping the
@@ -3473,11 +3585,12 @@ document.addEventListener('click', (ev) => {
         }
         e.sets = Math.min((e.sets || 0) + 1, total);
         if (e.sets >= total) e.done = true;
+        tapped();
         // The banked slot rides along so its group's own rest (the trio's
         // 1:00) wins even when he works out of order.
         restStart(slot.rest === 'heavy' ? 'heavy' : 'normal', restLabelFor(e.sets, total), slot);
       }
-    } else if (e.done) { delete e.done; } else { e.done = true; }
+    } else if (e.done) { delete e.done; } else { e.done = true; tapped(); }
     save();
     const card = $(`[data-slotcard="${slotId}"]`);
     if (card) {
@@ -3535,17 +3648,7 @@ document.addEventListener('click', (ev) => {
   }
   if (action === 'finish') { location.hash = '#/finish/' + t.getAttribute('data-day'); return; }
   if (action === 'discard') {
-    if (!pendingDiscard) {
-      pendingDiscard = true;
-      t.textContent = 'Tap again to discard';
-      t.classList.add('armed');
-      setTimeout(() => {
-        pendingDiscard = false;
-        if (document.body.contains(t)) { t.textContent = 'Discard session'; t.classList.remove('armed'); }
-      }, 3500);
-      return;
-    }
-    pendingDiscard = false;
+    if (!confirmTap(t, 'Tap again to discard', 'armed')) return;
     discardSession(t.getAttribute('data-day'));
     return;
   }
@@ -3554,8 +3657,8 @@ document.addEventListener('click', (ev) => {
     return;
   }
 
-  if (action === 'theme') { state.settings.theme = t.getAttribute('data-v'); applyTheme(); save(); render(); return; }
-  if (action === 'unit') { state.settings.unit = t.getAttribute('data-v'); save(); render(); return; }
+  if (action === 'theme') { state.settings.theme = t.getAttribute('data-v'); applyTheme(); save(); redraw(); return; }
+  if (action === 'unit') { state.settings.unit = t.getAttribute('data-v'); save(); redraw(); return; }
   if (action === 'export') { exportJSON(); return; }
   if (action === 'copy-json') {
     navigator.clipboard.writeText(JSON.stringify(state, null, 1))
@@ -3564,16 +3667,10 @@ document.addEventListener('click', (ev) => {
     return;
   }
   if (action === 'erase') {
-    if (!pendingErase) {
-      pendingErase = true;
-      t.textContent = 'Tap again to erase';
-      setTimeout(() => { pendingErase = false; if (document.body.contains(t)) t.textContent = 'Erase all data'; }, 3500);
-      return;
-    }
+    if (!confirmTap(t, 'Tap again to erase')) return;
     localStorage.removeItem(STORE_KEY);
     state = defaultState();
     save();
-    pendingErase = false;
     location.hash = '#/';
     render();
     toast('Erased');
@@ -3612,14 +3709,14 @@ document.addEventListener('click', (ev) => {
     if (!slot) return;
     const key = action === 'edit-track' ? 'track' : action === 'edit-added' ? 'added' : 'reps';
     slot[key] = !slot[key];
-    save(); render();
+    save(); redraw();
     return;
   }
   if (action === 'edit-rest') {
     const { slot } = editedSlot();
     if (!slot) return;
     slot.rest = t.getAttribute('data-v');
-    save(); render();
+    save(); redraw();
     return;
   }
   if (action === 'edit-up' || action === 'edit-down') {
@@ -3637,6 +3734,7 @@ document.addEventListener('click', (ev) => {
   if (action === 'edit-delete') {
     const { day, slot } = editedSlot();
     if (!day || !slot) return;
+    if (!confirmTap(t, 'Tap again to delete')) return;
     day.slots.splice(day.slots.indexOf(slot), 1);
     save();
     location.hash = '#/program';
@@ -3680,6 +3778,15 @@ document.addEventListener('input', (ev) => {
     const card = $(`[data-slotcard="${t.getAttribute('data-slot')}"]`);
     if (card) card.classList.toggle('has-note', !!t.value.trim());
     touchSlot(t.getAttribute('data-slot'));
+    saveSoon();
+    return;
+  }
+  if (action === 'finishnote') {
+    // Kept on the open session as it's typed, so Back (or a closed app)
+    // doesn't lose it. Not counted as training activity.
+    ensureActive(t.getAttribute('data-day')).note = t.value;
+    const db = $('.discardbtn.off');
+    if (db) db.classList.remove('off');
     saveSoon();
     return;
   }
@@ -3734,11 +3841,20 @@ document.addEventListener('input', (ev) => {
   }
 });
 
+// A rest length the app won't take (under 10 s, over 15 min, blank) goes
+// back to the one in use when he leaves the field.
+document.addEventListener('change', (ev) => {
+  const a = ev.target.getAttribute && ev.target.getAttribute('data-action');
+  if (a === 'rest-normal') ev.target.value = state.settings.restNormal;
+  if (a === 'rest-heavy') ev.target.value = state.settings.restHeavy;
+});
+
 /* ============================== export ============================== */
 
 function exportJSON() {
   const json = JSON.stringify(state, null, 1);
-  const stamp = new Date().toISOString().slice(0, 10);
+  const now = new Date();   // his date, not London's
+  const stamp = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
   const name = `strength-rebuild-${stamp}.json`;
   const blob = new Blob([json], { type: 'application/json' });
   const file = new File([blob], name, { type: 'application/json' });
@@ -3927,7 +4043,6 @@ function viewSyncGroup() {
     </div>`;
 }
 
-let pendingRestore = false;
 function syncAction(action, t) {
   if (action === 'sync-connect') { syncConnect(($('#synccode') || {}).value); return true; }
   if (action === 'sync-now') { syncPush({ always: true }); return true; }
@@ -3937,14 +4052,7 @@ function syncAction(action, t) {
     return true;
   }
   if (action === 'sync-restore') {
-    if (!pendingRestore) {
-      pendingRestore = true;
-      t.textContent = 'Replace this phone?';
-      t.classList.add('danger');
-      setTimeout(() => { pendingRestore = false; if (document.body.contains(t)) { t.textContent = 'Restore'; t.classList.remove('danger'); } }, 3500);
-      return true;
-    }
-    pendingRestore = false;
+    if (!confirmTap(t, 'Replace this phone?', 'danger')) return true;
     syncRestore();
     return true;
   }
@@ -3971,10 +4079,11 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || reloaded) return;
     reloaded = true;
-    // Never pull the page out from under him: a running rest, the save
-    // screen (its note isn't stored until Save), or a field being typed in.
+    // Never pull the page out from under him: a running rest or no-hang
+    // timer, the save screen, a field being typed in, or an unsaved note.
     const typing = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
-    if (rest.running || /^#\/finish\//.test(location.hash) || typing) {
+    const written = [...document.querySelectorAll('#app textarea[id]')].some((n) => n.value.trim());
+    if (rest.running || nh.started || /^#\/finish\//.test(location.hash) || typing || written) {
       toast('Update ready — lands on next open');
       return;
     }
@@ -3998,6 +4107,7 @@ syncLoad();
 patchProgram();
 quarantineAutoSessions();
 applyTheme();
+restRecall();
 render();
 if (syncOn()) syncPush();
 // The greeting plays as its own screen once per launch, from home only.
