@@ -131,7 +131,7 @@ function patchProgram() {
   const p = state.program;
   if (!p) return;
   const v = parseFloat(p.specVersion) || 0;
-  if (v >= 3.92) return;
+  if (v >= 3.93) return;
 
   // 0.4: Bulgarian split squat becomes Stork squat; both days open
   // with a no-weight Prep slot (wrist prep + passive/active hangs).
@@ -647,7 +647,16 @@ function patchProgram() {
     }
   }
 
-  p.specVersion = '3.92';
+  // 3.93: one Hinge & Pull was trained on a Sunday but saved on the
+  // Wednesday, so it was logged under the Wednesday (his 12/21 call). It ends
+  // on the day it began; the real finish was never recorded, so an hour is
+  // assumed. Runs again if an older backup is restored.
+  if (v < 3.93) {
+    const x = state.sessions.find((q) => q.id === 'muypiz3ph096b');
+    if (x && x.endedAt - x.startedAt > 24 * 3600 * 1000) x.endedAt = x.startedAt + 3600 * 1000;
+  }
+
+  p.specVersion = '3.93';
   save();
 }
 
@@ -1201,6 +1210,15 @@ function sessionSpan(a) {
 
 // Build and push the session record for a day's active entries, then clear
 // the active session. Navigation, rest, save, and toasts stay with callers.
+// Once any ring has been ticked, the rings say what was done, and a lift with
+// none ticked is left out (its note still saves). With no ring used at all,
+// every lift saves at the numbers shown: a session of zero taps.
+const ticked = (e) => !!(e && (e.done || e.sets > 0));
+function leftOut(a, day, slot) {
+  if (!a || !day.slots.some((s) => ticked(a.entries[s.id]))) return false;
+  return !ticked(a.entries[slot.id]);
+}
+
 function recordSession(dayId, note) {
   const day = findDay(dayId);
   if (!day) { state.active = null; return; }
@@ -1209,6 +1227,10 @@ function recordSession(dayId, note) {
   for (const slot of day.slots) {
     const e = a ? a.entries[slot.id] : null;
     const slotNote = e && e.note ? e.note.trim() : '';
+    if (leftOut(a, day, slot)) {
+      if (slotNote) entries.push({ exerciseId: slug(slot.name), name: slot.name, weight: '', note: slotNote });
+      continue;
+    }
     const rung = slot.rungs ? effectiveRung(dayId, slot) : '';
     // Counted sets ride along on the record (still no per-set numbers).
     const sets = e && e.sets ? Math.min(e.sets, setTarget(slot) || e.sets) : 0;
@@ -2883,9 +2905,14 @@ function viewFinish(dayId) {
   if (a) for (const slot of requiredSlots(day)) if (isDone(a, slot)) doneCt++;
   const rows = [];
   const extras = [];
+  const skipped = [];
   for (const slot of day.slots) {
     const e = a ? a.entries[slot.id] : null;
     const noted = !!(e && e.note && e.note.trim());
+    if (leftOut(a, day, slot)) {
+      if (slot.track || noted) skipped.push(`${slot.name}${noted ? ' (note kept)' : ''}`);
+      continue;
+    }
     const rung = slot.rungs ? effectiveRung(dayId, slot) : '';
     if (rung) extras.push(`${slot.name} — ${rung}${noted ? ' · note' : ''}`);
     if (slot.track) {
@@ -2925,6 +2952,7 @@ function viewFinish(dayId) {
         <div class="recap-head">Will save</div>
         ${rows.join('')}
         ${extras.length ? `<div class="recap-extra">${esc(extras.join(' · '))}</div>` : ''}
+        ${skipped.length ? `<div class="recap-extra">Not ticked, left out: ${esc(skipped.join(' · '))}</div>` : ''}
       </div>
       <textarea id="finishnote" rows="3" data-action="finishnote" data-day="${day.id}" placeholder="Session note (optional)">${esc((a && a.note) || '')}</textarea>
       <button class="finishbtn solid" data-action="finish-save" data-day="${day.id}">Save session</button>

@@ -50,7 +50,7 @@
 // v3.91 (11/28): cue lines tidied — one short line each, · between points.
 
 const SEED_PROGRAM = {
-  specVersion: '3.92',
+  specVersion: '3.93',
   days: [
     {
       id: 'dayC',
