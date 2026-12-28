@@ -1,15 +1,16 @@
-# Gym Sync — Drive backup for Strength Rebuild and Forte
+# Gym Sync — Drive backup for Strength Rebuild, Forte and Dad's Training
 
-One Google Apps Script in Tanner's account. Both apps send their data to it;
+One Google Apps Script in Tanner's account. All three apps send their data to it;
 it keeps JSON backups in Drive and a readable Google Sheet.
 
 ```
 Gym Sync/
-  Gym Log                      ← Google Sheet: Tanner · Sessions / Progress / Off-days, Carolina · Sessions / Progress
+  Gym Log                      ← Google Sheet: Tanner · Sessions / Progress / Off-days, Carolina · Sessions / Progress, Dad · Sessions
   Sync codes.txt               ← one code per app (keep private)
   Strength Rebuild/latest.json ← what "Restore from Drive" loads
   Strength Rebuild/history/    ← one copy per day (+ any copy replaced by an import/restore)
   Forte/…                      ← same for Carolina
+  Dad's Training/…             ← same for his dad (teleokinetic/dads-training)
 ```
 
 ## Set up (once, ~5 minutes, on a computer)
@@ -33,7 +34,7 @@ request still needs that app's secret key, which lives only in the code.
 ## GitHub mirror (optional)
 
 Each sync also commits that app's data to the private repo
-`teleokinetic/gym-data` — `strength-rebuild/` and `forte/`, each with
+`teleokinetic/gym-data` — `strength-rebuild/`, `forte/` and `dads-training/`, each with
 `state.json` and a readable `log.md` (current program + every session) — so
 any LLM pointed at the repo can read both programs in one place.
 
@@ -51,6 +52,10 @@ any LLM pointed at the repo can read both programs in one place.
   rather than overwriting the backup. Settings says so — tap **Restore**.
 - **Import** and **Restore** replace Drive's copy on purpose; the copy they
   replace is kept in `history/`.
+
+## Adding an app
+
+Add it to `APPS` and `ORDER` in `Code.gs` (`plain: true` for a simple `log` of `{ d, day, moves }`, as Dad's Training sends), deploy a new version, and run `setup` for its code. Existing codes don't change.
 
 ## Maintenance
 

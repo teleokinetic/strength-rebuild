@@ -1,4 +1,5 @@
-/* Gym Sync — one Apps Script for Strength Rebuild (Tanner) and Forte (Carolina).
+/* Gym Sync — one Apps Script for Strength Rebuild (Tanner), Forte (Carolina)
+   and Dad's Training (his dad, teleokinetic/dads-training).
 
    The phones POST their whole app state here after a finished session (and
    when the app is left with program/settings changes). This script:
@@ -37,8 +38,15 @@ const APPS = {
     person: 'Carolina', label: 'Forte', folder: 'Forte', repoDir: 'forte',
     theme: { accent: '#A3415D', wash: '#F7E8EC', up: '#FBEEF1', ink: '#3B2A27', dim: '#87675F', faint: '#B9A19A', tab: '#B44E6B' },
   },
+  // Dad's Training saves a plain log ({ d, day, moves }), so it gets one simple tab.
+  dad: {
+    person: 'Dad', label: "Dad's Training", folder: "Dad's Training", repoDir: 'dads-training', plain: true,
+    theme: { accent: '#1E45C4', wash: '#EAEEFA', up: '#FFE6D6', ink: '#101B45', dim: '#56608A', faint: '#A3AEDC', tab: '#F26A21' },
+  },
 };
-const ORDER = ['sr', 'forte'];
+const ORDER = ['sr', 'forte', 'dad'];
+const kindsOf = (appId) => (APPS[appId].plain ? ['Sessions'] : ['Sessions', 'Progress']);
+const logOf = (appId, st) => (APPS[appId].plain ? st && st.log : st && st.sessions);
 const WORD_FONT = 'Inter';
 const NUM_FONT = 'Barlow Condensed';
 
@@ -51,7 +59,7 @@ function doPost(e) {
   if (!APPS[appId]) return json({ ok: false, error: 'bad-app' });
   if (!keyOk(appId, body.key)) return json({ ok: false, error: 'bad-key' });
   const st = body.state;
-  if (!st || typeof st !== 'object' || !Array.isArray(st.sessions) || !st.program) {
+  if (!st || typeof st !== 'object' || !Array.isArray(logOf(appId, st)) || (!APPS[appId].plain && !st.program)) {
     return json({ ok: false, error: 'bad-state' });
   }
 
@@ -66,9 +74,9 @@ function doPost(e) {
     if (latest) {
       let prev = null;
       try { prev = JSON.parse(latest.getBlob().getDataAsString()); } catch (err) { /* unreadable → overwrite */ }
-      const had = prev && Array.isArray(prev.sessions) ? prev.sessions.length : 0;
-      if (!body.force && had > st.sessions.length) {
-        return json({ ok: false, error: 'behind', drive: had, phone: st.sessions.length });
+      const had = prev && Array.isArray(logOf(appId, prev)) ? logOf(appId, prev).length : 0;
+      if (!body.force && had > logOf(appId, st).length) {
+        return json({ ok: false, error: 'behind', drive: had, phone: logOf(appId, st).length });
       }
       if (body.force && prev) {
         const when = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd-HHmmss');
@@ -86,7 +94,7 @@ function doPost(e) {
     if (githubToken()) {
       try { github = pushToGithub(appId, st); } catch (err) { github = false; console.error(err); }
     }
-    return json({ ok: true, savedAt: Date.now(), sessions: st.sessions.length, sheet, github });
+    return json({ ok: true, savedAt: Date.now(), sessions: logOf(appId, st).length, sheet, github });
   } finally {
     lock.releaseLock();
   }
@@ -193,7 +201,7 @@ function spreadsheet() {
   DriveApp.getFileById(ss.getId()).moveTo(rootFolder());
   ss.setSpreadsheetTimeZone(TZ);
   props.setProperty('sheetId', ss.getId());
-  ORDER.forEach((appId) => { tab(ss, appId, 'Sessions'); tab(ss, appId, 'Progress'); });
+  ORDER.forEach((appId) => kindsOf(appId).forEach((kind) => tab(ss, appId, kind)));
   const blank = ss.getSheetByName('Sheet1');
   if (blank && ss.getSheets().length > 1) ss.deleteSheet(blank);
   orderTabs(ss);
@@ -323,6 +331,12 @@ function cellText(e) {
 
 function buildTabs(appId, st) {
   const ss = spreadsheet();
+  if (APPS[appId].plain) {
+    const isNew = !ss.getSheetByName(`${APPS[appId].person} · Sessions`);
+    buildPlain(tab(ss, appId, 'Sessions'), appId, st);
+    if (isNew) orderTabs(ss);
+    return;
+  }
   const log = readLog(appId, st);
   const synced = Utilities.formatDate(new Date(), TZ, "EEE d MMM yyyy, h:mm a");
   buildSessions(tab(ss, appId, 'Sessions'), appId, log, synced);
@@ -331,6 +345,40 @@ function buildTabs(appId, st) {
     buildOffdays(tab(ss, appId, 'Off-days'), appId, st, synced);
     orderTabs(ss);
   }
+}
+
+/* ---- a plain log: Dad's Training ---- */
+
+// Newest first: { title, items: [{ name, what }] }. The app sends its names along.
+function plainDays(st) {
+  const names = st.names || {};
+  return st.log.slice().reverse().map((l) => {
+    const [y, m, d] = l.d.split('-').map(Number);
+    const day = names[l.day] ? names[l.day].name : l.day;
+    return {
+      title: `${Utilities.formatDate(new Date(Date.UTC(y, m - 1, d, 18)), TZ, 'EEE d MMM yyyy')} · ${day}`,
+      items: Object.keys(l.moves).map((id) => {
+        const e = l.moves[id], n = names[id] || {};
+        return { name: n.name || id, what: `${e.w != null ? e.w + ' lb · ' : ''}${e.r.join(', ')} ${n.unit || 'reps'}` };
+      }),
+    };
+  });
+}
+
+function buildPlain(sh, appId, st) {
+  const app = APPS[appId], g = new Grid(2, app.theme);
+  g.row([`${app.person} · Sessions`], { size: 18, weight: 'bold', color: app.theme.accent, merge: true }, 38);
+  g.row([`${st.log.length} sessions · updated ${Utilities.formatDate(new Date(), TZ, 'EEE d MMM yyyy, h:mm a')}`], { size: 10, color: app.theme.dim, merge: true }, 20);
+  g.row([], {}, 12);
+  plainDays(st).forEach((x) => {
+    g.row([x.title], { bg: app.theme.wash, color: app.theme.accent, weight: 'bold', size: 12, merge: true }, 32);
+    x.items.forEach((i) => g.row([{ v: i.name, weight: 'bold' }, { v: i.what, font: NUM_FONT, size: 13 }], {}, 26));
+    g.row([], {}, 14);
+  });
+  g.paint(sh);
+  [260, 260].forEach((wd, i) => sh.setColumnWidth(i + 1, wd));
+  sh.setFrozenRows(2);
+  sh.setFrozenColumns(0);
 }
 
 /* ---- off-days (v3.5): no-hangs and Friday sprints, grouped by week ---- */
@@ -582,8 +630,9 @@ function pushToGithub(appId, st) {
     ],
   });
   if (tree.sha === base) return true;
-  const last = st.sessions.length ? when(st.sessions.reduce((a, b) => ((when(b) || 0) > (when(a) || 0) ? b : a))) : null;
-  const msg = `${app.person} · ${app.label}: ${st.sessions.length} sessions` +
+  const all = app.plain ? [] : st.sessions;
+  const last = all.length ? when(all.reduce((a, b) => ((when(b) || 0) > (when(a) || 0) ? b : a))) : null;
+  const msg = `${app.person} · ${app.label}: ${logOf(appId, st).length} sessions` +
     (last ? `, last ${Utilities.formatDate(last, TZ, 'EEE d MMM')}` : '');
   const commit = gh('post', '/git/commits', { message: msg, tree: tree.sha, parents: [parent] });
   gh('patch', '/git/refs/heads/main', { sha: commit.sha });
@@ -592,6 +641,10 @@ function pushToGithub(appId, st) {
 
 function logMarkdown(appId, st) {
   const app = APPS[appId];
+  if (app.plain) {
+    return [`# ${app.person} · ${app.label}`, '', `${st.log.length} sessions, newest first. Full data: state.json.`, '']
+      .concat(...plainDays(st).map((x) => [`### ${x.title}`, '', ...x.items.map((i) => `- ${i.name}: ${i.what}`), ''])).join('\n');
+  }
   const log = readLog(appId, st);
   const u = log.unit;
   const out = [];
@@ -642,7 +695,7 @@ function logMarkdown(appId, st) {
   return out.join('\n');
 }
 
-// Run once after adding the githubToken property: mirrors both apps' latest
+// Run once after adding the githubToken property: mirrors every app's latest
 // Drive copy to the repo right away and reports what happened.
 function syncGithubNow() {
   if (!githubToken()) { console.log('Add a githubToken Script Property first (Project Settings → Script Properties).'); return; }
